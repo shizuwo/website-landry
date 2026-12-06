@@ -2057,10 +2057,12 @@
      ===================================================================== */
   const NOMS_MENU = { accueil: 'Accueil', galerie: 'Galerie', plongee: 'Plongée', jeu: 'Jeu Honu', album: 'Album privé', liens: 'Mes liens' };
   const AIDE_MENU = { jeu: 'Aussi accessible depuis la page Plongée', album: 'Protégé par mot de passe' };
+  // Tant que le site en ligne n'a pas la mise à jour, il n'envoie pas de menu : on part de l'ordre par défaut
+  let menuLocal = Object.keys(NOMS_MENU).map(cle => ({ cle, visible: true }));
   const afficherMenu = () => {
     const zone = $('#menu-pages');
-    const liste = (D.menu || []).map(m => ({ ...m }));
-    const enregistrer = () => action({ action: 'menu', liste }, $('#err-menu'));
+    const liste = (D.menu?.length ? D.menu : menuLocal).map(m => ({ ...m }));
+    const enregistrer = () => { menuLocal = liste; return action({ action: 'menu', liste }, $('#err-menu')); };
     zone.innerHTML = '';
     liste.forEach((m, i) => {
       const l = document.createElement('div'); l.className = 'interrupteur';
