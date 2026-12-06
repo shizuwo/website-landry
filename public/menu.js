@@ -1,17 +1,19 @@
 /* Menu "Tire-moi" : un bout de tissu tifaifai qui pend en haut de l'écran et se déroule. */
 (() => {
   const T = {
-    fr: { menu: 'Menu', fermer: 'Fermer', accueil: 'Accueil', galerie: 'Galerie', album: 'Album', liens: 'Mes liens', prive: 'privé' },
-    en: { menu: 'Menu', fermer: 'Close', accueil: 'Home', galerie: 'Gallery', album: 'Album', liens: 'My links', prive: 'private' },
-    ty: { menu: 'Menu', fermer: 'Opani', accueil: 'Fare', galerie: 'Galerie', album: 'Album', liens: 'Mes liens', prive: 'privé' }
+    fr: { menu: 'Menu', fermer: 'Fermer', accueil: 'Accueil', galerie: 'Galerie', album: 'Album', liens: 'Mes liens', plongee: 'Plongée', jeu: 'Jeu Honu', prive: 'privé' },
+    en: { menu: 'Menu', fermer: 'Close', accueil: 'Home', galerie: 'Gallery', album: 'Album', liens: 'My links', plongee: 'Diving', jeu: 'Honu game', prive: 'private' },
+    ty: { menu: 'Menu', fermer: 'Opani', accueil: 'Fare', galerie: 'Galerie', album: 'Album', liens: 'Mes liens', plongee: 'Plongée', jeu: 'Jeu Honu', prive: 'privé' }
   };
   const pages = [
     { cle: 'accueil', href: '/' },
     { cle: 'galerie', href: '/galerie' },
+    { cle: 'plongee', href: '/plongee' },
+    { cle: 'jeu', href: '/jeu' },
     { cle: 'album', href: '/album' },
     { cle: 'liens', href: '/liens' }
   ];
-  const ici = /liens|bio/.test(location.pathname) ? 'liens' : /galerie/.test(location.pathname) ? 'galerie' : /album/.test(location.pathname) ? 'album' : /^\/(index(\.html)?)?$/.test(location.pathname) ? 'accueil' : '';
+  const ici = /liens|bio/.test(location.pathname) ? 'liens' : /plongee/.test(location.pathname) ? 'plongee' : /jeu/.test(location.pathname) ? 'jeu' : /galerie/.test(location.pathname) ? 'galerie' : /album/.test(location.pathname) ? 'album' : /^\/(index(\.html)?)?$/.test(location.pathname) ? 'accueil' : '';
 
   const css = `
   .tire{position:fixed;top:0;right:max(14px,3vw);z-index:100;font:600 15px/1.2 "Instrument Sans",system-ui,sans-serif;filter:drop-shadow(0 6px 10px rgba(0,0,0,.22));transition:transform .45s cubic-bezier(.3,1.2,.5,1)}
@@ -23,7 +25,7 @@
             mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
   .tire-tissu::before{content:"";position:absolute;inset:6px 7px 18px;border:2px dashed currentColor;opacity:.35;border-radius:4px;pointer-events:none}
   .tire-liste{list-style:none;margin:0;padding:0 12px;display:grid;gap:2px;max-height:0;overflow:hidden;transition:max-height .55s cubic-bezier(.3,1.25,.5,1),padding .3s}
-  .tire.ouvert .tire-liste{max-height:260px;padding-top:8px;padding-bottom:8px}
+  .tire.ouvert .tire-liste{max-height:380px;padding-top:8px;padding-bottom:8px}
   .tire-liste a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px;color:inherit;text-decoration:none;border-radius:8px;text-align:center}
   .tire-liste a:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
   .tire-liste a[aria-current]{background:color-mix(in srgb,currentColor 16%,transparent)}

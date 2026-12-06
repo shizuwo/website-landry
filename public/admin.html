@@ -227,6 +227,17 @@
   .groupe-textes legend { font-weight: 700; margin-bottom: 4px; color: var(--rouge); }
   .compte { font-weight: 400; color: var(--doux); font-size: .8rem; }
   .statut-ligne { display: flex; gap: 8px; align-items: center; }
+  /* Carnet de plongée : espèces et photos à cocher */
+  .choix-especes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .choix-especes label { display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: .3rem .75rem; border: 1px solid var(--trait); border-radius: 999px; background: #fff; font-weight: 600; font-size: .875rem; cursor: pointer; }
+  .choix-especes label:has(input:checked) { border-color: var(--rouge); background: var(--rouge-pale); color: var(--rouge); }
+  .choix-especes input, .choix-photos input { position: absolute; opacity: 0; pointer-events: none; }
+  .choix-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .choix-photos label { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--trait); }
+  .choix-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .choix-photos label:has(input:checked) { box-shadow: 0 0 0 3px var(--rouge); }
+  .choix-photos label:has(input:checked)::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--rouge); color: #fff; display: grid; place-items: center; font-size: .8rem; font-weight: 700; }
+  .choix-photos label:has(input:focus-visible) { outline: 3px solid var(--rouge); outline-offset: 2px; }
   .idee { background: var(--rouge-pale); color: var(--rouge); border-radius: 999px; padding: .35rem .8rem; min-height: 36px; font-weight: 600; font-size: .875rem; }
   .piste { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; background: #fff; border-radius: 12px; padding: 8px; box-shadow: 0 1px 0 var(--trait); }
   .piste .champs { display: grid; gap: 6px; }
@@ -398,6 +409,49 @@
         <label class="interrupteur" style="margin-top:6px"><span>Une phrase au hasard à chaque visite<small>Désactivé : seule la première phrase s'affiche</small></span><span class="bascule"><input type="checkbox" id="statut-hasard"><span></span></span></label>
         <div class="ligne"><button id="statut-enregistrer">Enregistrer les phrases</button></div>
       </form>
+    </section>
+
+    <!-- ================= CARNET DE PLONGÉE ================= -->
+    <section data-onglet="plongee" data-nom="Carnet" id="s-plongees">
+      <h2>Carnet de plongée</h2>
+      <p class="aide">Chaque plongée apparaît sur <a href="/plongee" target="_blank" rel="noopener">landrypf.com/plongee</a>. Seuls la date et le spot sont obligatoires.</p>
+      <button class="ajouter" type="button" data-ouvre="form-plongee">+ Ajouter une plongée</button>
+      <form id="form-plongee" class="boite" novalidate hidden style="margin-bottom:12px">
+        <strong id="form-plongee-titre">Nouvelle plongée</strong>
+        <div class="grille deux" style="margin-top:10px">
+          <label>Date<input name="jour" type="date" required></label>
+          <label>Spot<input name="spot" maxlength="60" list="spots-connus" placeholder="ex. La vallée blanche" required></label>
+          <label>Île<input name="ile" maxlength="40" list="iles-connues" placeholder="ex. Tahiti"></label>
+          <label>Profondeur max (m)<input name="profondeur" inputmode="decimal" placeholder="ex. 24"></label>
+          <label>Durée (min)<input name="duree" inputmode="numeric" placeholder="ex. 52"></label>
+          <label>Eau (°C)<input name="temperature" inputmode="decimal" placeholder="ex. 27"></label>
+          <label>Visibilité (m)<input name="visibilite" inputmode="numeric" placeholder="ex. 30"></label>
+        </div>
+        <datalist id="spots-connus"></datalist>
+        <datalist id="iles-connues"><option value="Tahiti"><option value="Moorea"><option value="Rangiroa"><option value="Fakarava"><option value="Tikehau"><option value="Bora Bora"><option value="Raiatea"><option value="Huahine"></datalist>
+        <details class="options"><summary>Position sur la carte</summary>
+          <p class="aide" style="margin-top:8px">Un spot déjà utilisé reprend sa position tout seul. Sinon, au bord de l'eau, appuie sur « Ma position ».</p>
+          <div class="grille deux">
+            <label>Latitude<input name="lat" inputmode="decimal" placeholder="-17.53"></label>
+            <label>Longitude<input name="lon" inputmode="decimal" placeholder="-149.83"></label>
+          </div>
+          <div class="ligne"><button type="button" class="gris" id="plongee-position">📍 Ma position</button></div>
+        </details>
+        <h3 style="margin:14px 0 6px">Espèces croisées</h3>
+        <div class="choix-especes" id="choix-especes"></div>
+        <h3 style="margin:14px 0 6px">Photos <small style="font-weight:400;color:var(--doux)">(tes photos publiques, envoyées dans Fichiers)</small></h3>
+        <div class="choix-photos" id="choix-photos"></div>
+        <label style="margin-top:12px">Note<textarea name="note" maxlength="1500" rows="3" placeholder="Ce qui t'a marqué : un banc de carangues, le courant, la lumière…"></textarea></label>
+        <div class="ligne"><button id="btn-plongee">Ajouter</button><button type="button" class="gris" data-ferme="form-plongee">Annuler</button></div>
+        <p class="erreur" id="err-plongee" role="alert"></p>
+      </form>
+      <div class="liste" id="liste-plongees"></div>
+    </section>
+
+    <section data-onglet="plongee" data-nom="Jeu" id="s-scores">
+      <h2>Jeu Honu : meilleurs scores</h2>
+      <p class="aide">Le classement de <a href="/jeu" target="_blank" rel="noopener">landrypf.com/jeu</a>. Retire un score si un pseudo n'est pas correct.</p>
+      <div class="liste" id="liste-scores"></div>
     </section>
 
     <section data-onglet="bio" data-nom="Événement" id="s-evenement">
@@ -783,6 +837,7 @@
 <div class="toast" id="toast" role="status"><span id="toast-texte"></span><button type="button" id="toast-annuler" hidden>Annuler</button></div>
 
 <script src="icones.js"></script>
+<script src="especes.js"></script>
 <script src="cadre.js"></script>
 <script src="qr.js"></script>
 <script src="envoi.js"></script>
@@ -856,6 +911,7 @@
     { id: 'accueil', nom: "Page d'accueil", court: 'Site', i: ic('<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/>') },
     { id: 'fichiers', nom: 'Fichiers', court: 'Fichiers', i: ic('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>') },
     { id: 'messages', nom: 'Messages', court: 'Messages', i: ic('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>') },
+    { id: 'plongee', nom: 'Plongée et jeu', court: 'Plongée', i: ic('<path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><circle cx="17" cy="5" r="2"/>') },
     { id: 'outils', nom: 'Outils', court: 'Outils', i: ic('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>') },
     { id: 'reglages', nom: 'Réglages', court: 'Réglages', i: ic('<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>') },
     { id: 'tout', nom: 'Tout', court: 'Tout', i: ic('<path d="M4 6h16M4 12h16M4 18h16"/>') }
@@ -882,7 +938,7 @@
     document.body.classList.toggle('avec-apercu', onglet === 'bio' || tout);
     $('#btn-apercu').hidden = onglet !== 'bio';
     $$('[data-onglet]', $('#onglets')).concat($$('[data-onglet]', $('#barre-bas'))).forEach(a => a.classList.toggle('actif', a.dataset.onglet === onglet));
-    $('#btn-plus').classList.toggle('actif', ['reglages', 'tout'].includes(onglet));
+    $('#btn-plus').classList.toggle('actif', ['plongee', 'outils', 'reglages', 'tout'].includes(onglet));
     $('#feuille-plus').hidden = true;
     const mesSections = sections.filter(s => tout || s.dataset.onglet === onglet);
     sousActif = tout ? null : (mesSections.find(s => s.id === sous) || mesSections[0]).id;
@@ -1180,6 +1236,86 @@
         <div class="corps"><div class="titre">${NOMS_BLOCS[b.type][1]}${b.actif ? '' : ' (masqué)'}</div><small>${echappe(b.url)}</small></div>${trous('bloc', b.id)}
       </div>`).join('') : '<p class="vide">Aucun bloc pour l\'instant.</p>';
   };
+  // ----- Carnet de plongée -----
+  const fp = $('#form-plongee');
+  let plongeeEditee = null;
+  const ESP = Object.fromEntries((window.ESPECES || []).map(e => [e.k, e]));
+  const photosPlongee = () => D.fichiers.filter(f => f.type.startsWith('image/') && !f.protege && !f.expire && !f.album);
+  const spotsConnus = () => { const s = {}; D.plongees.forEach(p => { if (!s[p.spot.toLowerCase()]) s[p.spot.toLowerCase()] = p; }); return s; };
+  const remplirChoixPlongee = (especes = [], photos = []) => {
+    $('#choix-especes').innerHTML = (window.ESPECES || []).map(e => `<label><input type="checkbox" value="${e.k}"${especes.includes(e.k) ? ' checked' : ''}>${e.e} ${echappe(e.nom)}</label>`).join('');
+    const ph = photosPlongee();
+    $('#choix-photos').innerHTML = ph.length
+      ? ph.map(f => `<label title="${echappe(f.legende || f.nom)}"><input type="checkbox" value="${f.id}"${photos.includes(f.id) ? ' checked' : ''}><img src="${f.url}" alt="${echappe(f.legende || f.nom)}" loading="lazy"></label>`).join('')
+      : '<p class="vide">Aucune photo publique. Envoie-en d\'abord dans Fichiers.</p>';
+    $('#spots-connus').innerHTML = Object.values(spotsConnus()).map(p => `<option value="${echappe(p.spot)}">`).join('');
+  };
+  const finPlongee = () => { plongeeEditee = null; $('#form-plongee-titre').textContent = 'Nouvelle plongée'; $('#btn-plongee').textContent = 'Ajouter'; };
+  $('[data-ouvre="form-plongee"]').addEventListener('click', () => {
+    finPlongee(); remplirChoixPlongee();
+    setTimeout(() => { if (!fp.jour.value) fp.jour.value = new Date().toLocaleDateString('en-CA'); });
+  });
+  // Un spot déjà plongé reprend son île et sa position
+  fp.spot.addEventListener('change', () => {
+    const p = spotsConnus()[fp.spot.value.trim().toLowerCase()]; if (!p) return;
+    if (!fp.ile.value) fp.ile.value = p.ile || '';
+    if (!fp.lat.value && p.lat != null) { fp.lat.value = p.lat; fp.lon.value = p.lon; }
+  });
+  $('#plongee-position').addEventListener('click', () => {
+    if (!navigator.geolocation) return toast('Position indisponible sur cet appareil');
+    toast('Recherche de ta position…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { fp.lat.value = pos.coords.latitude.toFixed(5); fp.lon.value = pos.coords.longitude.toFixed(5); toast('Position ajoutée 📍'); },
+      () => toast("Position refusée ou introuvable"), { enableHighAccuracy: true, timeout: 15000 });
+  });
+  fp.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const coches = (zone) => $$('input:checked', $(zone)).map(i => i.value);
+    const v = (n) => fp[n].value.trim();
+    const corps = { action: plongeeEditee ? 'plongee_modifier' : 'plongee_ajouter', id: plongeeEditee, jour: v('jour'), spot: v('spot'), ile: v('ile'),
+      lat: v('lat'), lon: v('lon'), profondeur: v('profondeur'), duree: v('duree'), temperature: v('temperature'), visibilite: v('visibilite'),
+      especes: coches('#choix-especes'), photos: coches('#choix-photos'), note: fp.note.value };
+    const modif = !!plongeeEditee;
+    if (await action(corps, $('#err-plongee'))) { toast(modif ? 'Plongée modifiée' : 'Plongée ajoutée 🤿'); fermerForm('form-plongee'); finPlongee(); }
+  });
+  const dateLongue = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const afficherPlongees = () => {
+    D.plongees ||= [];
+    $('#liste-plongees').innerHTML = D.plongees.length ? D.plongees.map(p => `<div class="carte" data-id="${p.id}" id="item-plongee-${p.id}" style="align-items:flex-start">
+      <div class="ico">🤿</div>
+      <div class="corps"><div class="titre">${echappe(p.spot)}${p.ile ? ' · ' + echappe(p.ile) : ''}</div>
+        <small>${dateLongue(p.jour)}${p.profondeur != null ? ' · ' + nb(p.profondeur) + ' m' : ''}${p.duree ? ' · ' + p.duree + ' min' : ''}${p.lat == null ? ' · pas sur la carte' : ''}</small>
+        ${p.especes.slice(0, 5).map(k => ESP[k] ? `<span class="badge">${ESP[k].e} ${echappe(ESP[k].nom)}</span>` : '').join('')}${p.especes.length > 5 ? `<span class="badge">+${p.especes.length - 5}</span>` : ''}${p.photos.length ? `<span class="badge">${pluriel(p.photos.length, 'photo')}</span>` : ''}</div>
+      <div class="actions"><button type="button" class="petit gris" data-editer-plongee="${p.id}">Modifier</button><button type="button" class="petit gris" data-suppr-plongee="${p.id}" aria-label="Supprimer la plongée ${echappe(p.spot)}">✕</button></div>
+    </div>`).join('') : '<p class="vide">Aucune plongée pour l\'instant. Ajoute la première !</p>';
+  };
+  $('#liste-plongees').addEventListener('click', (e) => {
+    const ed = e.target.closest('[data-editer-plongee]'), su = e.target.closest('[data-suppr-plongee]');
+    if (su) { const id = +su.dataset.supprPlongee; supprimer({ action: 'plongee_supprimer', id }, $('#item-plongee-' + id), 'Plongée'); return; }
+    if (!ed) return;
+    const p = D.plongees.find(x => x.id === +ed.dataset.editerPlongee); if (!p) return;
+    plongeeEditee = p.id; fp.hidden = false; $('[data-ouvre="form-plongee"]').hidden = true;
+    ['jour', 'spot', 'ile', 'lat', 'lon', 'profondeur', 'duree', 'temperature', 'visibilite', 'note'].forEach(n => { fp[n].value = p[n] ?? ''; });
+    remplirChoixPlongee(p.especes, p.photos);
+    $('#form-plongee-titre').textContent = 'Modifier « ' + p.spot + ' »'; $('#btn-plongee').textContent = 'Enregistrer';
+    fp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // ----- Jeu : scores -----
+  const afficherScores = () => {
+    D.scores ||= [];
+    $('#liste-scores').innerHTML = D.scores.length ? D.scores.map((s, i) => `<div class="carte" id="item-score-${s.id}">
+      <div class="ico" style="font-weight:700">${i + 1}</div>
+      <div class="corps"><div class="titre">${echappe(s.pseudo)}</div><small>${dateFr(s.cree)}</small></div>
+      <span class="chiffre">${nb(s.score)} pts</span>
+      <button type="button" class="petit gris" data-suppr-score="${s.id}" aria-label="Retirer le score de ${echappe(s.pseudo)}">✕</button>
+    </div>`).join('') : '<p class="vide">Personne n\'a encore joué.</p>';
+  };
+  $('#liste-scores').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-suppr-score]'); if (!b) return;
+    const id = +b.dataset.supprScore; supprimer({ action: 'score_supprimer', id }, $('#item-score-' + id), 'Score');
+  });
+
   $('#form-bloc').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target; if (await action({ action: 'bloc_ajouter', url: f.url.value.trim() }, $('#err-bloc'))) { f.reset(); toast('Bloc ajouté'); } });
 
   /* =====================================================================
@@ -1925,6 +2061,7 @@
     if (!$('#s-musique').contains(document.activeElement)) playlist = D.playlist.map(p => ({ ...p }));
     afficherTableau(); afficherVersion(); afficherStats(); afficherLiens(); afficherStatuts(); afficherPlaylist(); afficherBlocs();
     afficherEmplacements(); afficherTextes(); afficherFichiers(); afficherMessages(); afficherCourts(); afficherTheme(); afficherTransferts(); afficherNotes(); afficherDemandes(); afficherCorbeille();
+    afficherPlongees(); afficherScores();
     fdispo.querySelector(`[value="${D.disposition || 'infos'}"]`).checked = true;
     $(`#form-palette [value="${D.palette || 'auto'}"]`).checked = true;
     majPastilles();
