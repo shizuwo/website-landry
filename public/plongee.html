@@ -124,7 +124,7 @@
   .profond .tube i { position: absolute; left: 0; right: 0; top: calc(var(--prof) * 100%); height: 3px; background: var(--soleil); box-shadow: 0 0 0 2px var(--encre); }
   .profond b { font: 900 1.55rem/1 "Anybody", sans-serif; font-variation-settings: "wdth" 72; color: var(--encre); }
   .profond small { font-size: .75rem; color: #4A5A55; margin-top: -4px; }
-  .ardoise h3 { margin: 0; font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: .9; color: #0E5A66; }
+  .ardoise h3 { padding-right: 70px; margin: 0; font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: .9; color: #0E5A66; }
   .ardoise .quand { margin: .35rem 0 .9rem; color: #4A5A55; font-size: .9375rem; }
   .mesures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 .9rem; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
   .mesures li { display: inline-flex; align-items: center; gap: .35rem; }
@@ -132,6 +132,13 @@
   .ardoise .vus { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 .9rem; padding: 0; list-style: none; }
   .ardoise .vus li { padding: .2rem .65rem; border-radius: 999px; background: #DDF1EF; font-size: .875rem; font-weight: 600; }
   .ardoise .ecrit { margin: 0 0 .9rem; font-size: clamp(1.35rem, 2.4vw, 1.6rem); line-height: 1.2; color: #253A35; white-space: pre-line; }
+  .ardoise .num { position: absolute; top: 10px; right: 42px; font-size: 1.05rem; color: #0E5A66; opacity: .55; font-variant-numeric: tabular-nums; }
+  .ardoise .tag { display: inline-block; margin-left: .35rem; padding: .05rem .5rem; border-radius: 6px; border: 1.5px solid #9CCFCB; color: #0E5A66; font-size: .8125rem; font-weight: 600; }
+  .ardoise .formation { margin: 0 0 .9rem; padding: .7rem .9rem; border-radius: 12px; background: #FFF6D6; }
+  .ardoise .formation strong { display: block; font-size: .9375rem; color: #6B4E00; }
+  .ardoise .formation ul { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: .3rem 0 0; padding: 0; list-style: none; font-size: 1.3rem; line-height: 1.25; color: #253A35; }
+  .ardoise .formation li::before { content: "✓ "; color: #1F7A4D; }
+  .milieux { margin: 1.6rem 0 0; font-size: clamp(1.25rem, 2.2vw, 1.5rem); opacity: .9; }
   .photos { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
   .photos a { flex: none; width: min(46%, 240px); aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; scroll-snap-align: start; background: #CFE9E6; }
   .photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale .4s cubic-bezier(.16,1,.3,1); }
@@ -284,7 +291,11 @@
   };
   const dateLongue = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
+  const MIL = Object.fromEntries((window.MILIEUX || []).map(m => [m.k, m.nom]));
+  const EXO = Object.fromEntries((window.EXERCICES || []).map(e => [e.k, e.nom]));
+  let numero = {};
   const ardoise = (p) => {
+    const exos = (p.exercices || []).filter(k => EXO[k]);
     const mesures = [
       p.duree ? `<li>${IC.duree}${p.duree} min</li>` : '',
       p.temperature != null ? `<li>${IC.temp}${nb(p.temperature, 1)} °C</li>` : '',
@@ -293,10 +304,12 @@
     const prof = p.profondeur != null ? clamp(p.profondeur / Math.max(40, profondeurMax)) : null;
     return `<article class="ardoise monte" id="plongee-${p.id}">
       <div class="profond" aria-hidden="true"><div class="tube">${prof != null ? `<i style="--prof:${prof.toFixed(3)}"></i>` : ''}</div>${p.profondeur != null ? `<b>${nb(p.profondeur, 1)}</b><small>mètres</small>` : ''}</div>
+      <span class="num d" aria-hidden="true">N°${String(numero[p.id] || '').padStart(2, '0')}</span>
       <div>
-        <h3 class="d">${echappe(p.spot)}</h3>
-        <p class="quand">${dateLongue(p.jour)}${p.ile ? ' · ' + echappe(p.ile) : ''}${p.profondeur != null ? `<span class="vh"> · ${nb(p.profondeur, 1)} mètres de profondeur</span>` : ''}</p>
+        <h3 class="d"><span class="vh">Plongée n°${numero[p.id]} : </span>${echappe(p.spot)}</h3>
+        <p class="quand">${dateLongue(p.jour)}${p.ile ? ' · ' + echappe(p.ile) : ''}${(p.milieu || []).filter(k => MIL[k]).map(k => `<span class="tag">${MIL[k]}</span>`).join('')}${p.profondeur != null ? `<span class="vh"> · ${nb(p.profondeur, 1)} mètres de profondeur</span>` : ''}</p>
         ${mesures ? `<ul class="mesures">${mesures}</ul>` : ''}
+        ${p.formation || exos.length ? `<div class="formation"><strong>🎓 ${p.formation ? 'Formation ' + echappe(p.formation) : 'Plongée de formation'}</strong>${exos.length ? `<ul class="note" aria-label="Exercices">${exos.map(k => `<li>${echappe(EXO[k])}</li>`).join('')}</ul>` : ''}</div>` : ''}
         ${p.especes.length ? `<ul class="vus" aria-label="Espèces croisées">${p.especes.filter(k => ESP[k]).map(k => `<li>${ESP[k].e} ${echappe(ESP[k].nom)}</li>`).join('')}</ul>` : ''}
         ${p.note ? `<p class="ecrit note">${echappe(p.note)}</p>` : ''}
         ${p.photos.length ? `<div class="photos">${p.photos.map(f => `<a href="${f.url}" target="_blank" rel="noopener"><img src="${f.url}" alt="${echappe(f.legende || 'Photo de la plongée à ' + p.spot)}" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
@@ -317,21 +330,30 @@
     plongees.forEach(p => p.especes.forEach(k => { if (ESP[k]) compte[k] = (compte[k] || 0) + 1; }));
     const vues = Object.keys(compte).sort((a, b) => compte[b] - compte[a]);
     const pasVues = (window.ESPECES || []).filter(e => !compte[e.k]);
+    const chrono = [...plongees].sort((a, b) => a.jour.localeCompare(b.jour) || a.id - b.id);
+    numero = Object.fromEntries(chrono.map((p, i) => [p.id, i + 1]));
+    const parMilieu = {};
+    plongees.forEach(p => (p.milieu || []).forEach(k => { if (MIL[k]) parMilieu[k] = (parMilieu[k] || 0) + 1; }));
+    const milieux = (window.MILIEUX || []).filter(m => parMilieu[m.k])
+      .map(m => `${parMilieu[m.k]} ${m.k === 'derivante' ? 'dérivante' + (parMilieu[m.k] > 1 ? 's' : '') : 'en ' + m.nom.toLowerCase()}`);
     const ailleurs = {};
-    plongees.filter(p => !dansZone(p)).forEach(p => { const k = p.ile || p.spot; (ailleurs[k] ||= { nom: k, id: p.id, n: 0 }).n++; });
+    // Une plongée à Tahiti ou Moorea pas encore placée sur la carte n'est pas « plus loin »
+    const surLaCarte = (p) => p.lat == null && /^(tahiti|moorea|mo'orea)$/i.test((p.ile || '').trim());
+    plongees.filter(p => !dansZone(p) && !surLaCarte(p)).forEach(p => { const k = p.ile || p.spot; (ailleurs[k] ||= { nom: k, id: p.id, n: 0 }).n++; });
     const heures = minutes >= 60 ? [nb(minutes / 60, 1), 'h'] : [nb(minutes), 'min'];
 
     z.innerHTML = `
       ${demo ? '<p class="apercu-demo">Aperçu avec des plongées d\'exemple. Les vraies arrivent depuis l\'admin.</p>' : ''}
       <section class="monte" aria-labelledby="t-chiffres">
         <h2 class="d" id="t-chiffres">En chiffres</h2>
-        <p class="note">depuis ma première bulle</p>
+        <p class="note">depuis ma première bulle, ${dateLongue(chrono[0].jour).replace(/^\S+ /, 'le ')}</p>
         <dl class="chiffres">
           <div><dt>plongées</dt><dd class="d">${plongees.length}</dd></div>
           <div><dt>sous l'eau</dt><dd class="d">${heures[0]}<small>${heures[1]}</small></dd></div>
           <div><dt>record de profondeur</dt><dd class="d">${nb(record, 1)}<small>m</small></dd></div>
           <div><dt>espèces croisées</dt><dd class="d">${vues.length}</dd></div>
         </dl>
+        ${milieux.length ? `<p class="milieux note">${milieux.join(' · ')}</p>` : ''}
       </section>
       ${Object.keys(plongees.filter(dansZone)).length || Object.keys(ailleurs).length ? `
       <section class="monte" aria-labelledby="t-carte">

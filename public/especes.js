@@ -27,3 +27,22 @@ window.ESPECES = [
   { k: 'nudibranche', nom: 'Nudibranche', e: '🐌' },
   { k: 'benitier', nom: 'Bénitier (pahua)', e: '🐚' }
 ];
+
+/* Exercices des plongées de formation, comme sur le carnet papier. */
+window.EXERCICES = [
+  { k: 'greer', nom: 'Gréer / dégréer' },
+  { k: 'pivot', nom: 'Pivot sur palmes' },
+  { k: 'flottabilite', nom: 'Flottabilité (stab)' },
+  { k: 'gilet', nom: 'Travail du gilet' },
+  { k: 'lre', nom: 'Remontée LRE' },
+  { k: 'recup_detendeur', nom: 'Récupération du détendeur' },
+  { k: 'vdm', nom: 'Vidage de masque' },
+  { k: 'panne_air', nom: "Panne d'air" }
+];
+
+/* Océan, lagon, dérivante */
+window.MILIEUX = [
+  { k: 'ocean', nom: 'Océan' },
+  { k: 'lagon', nom: 'Lagon' },
+  { k: 'derivante', nom: 'Dérivante' }
+];

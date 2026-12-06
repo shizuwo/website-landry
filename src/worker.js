@@ -22,6 +22,7 @@ const STOCKAGE_MAX = 10 * 1000 ** 3;    // 10 Go (offre gratuite R2)
 const STOCKAGE_LIMITE = STOCKAGE_MAX - 50 * 1000 ** 2; // on bloque un peu avant, par sécurité
 // Pages du menu déroulant (ordre par défaut) ; l'admin choisit l'ordre et celles qu'on affiche
 const PAGES_MENU = ['accueil', 'galerie', 'plongee', 'jeu', 'album', 'liens'];
+const MILIEUX = ['ocean', 'lagon', 'derivante'];
 const lireMenu = (v) => {
   const l = lireJSON(v, []), vus = new Set();
   const ok = (Array.isArray(l) ? l : []).filter(x => x && PAGES_MENU.includes(x.cle) && !vus.has(x.cle) && vus.add(x.cle)).map(x => ({ cle: x.cle, visible: x.visible !== false }));
@@ -1074,7 +1075,8 @@ async function adminLire(env) {
     stockage_utilise: fichiers.results.reduce((a, f) => a + f.taille, 0) + transferts.results.filter(t => !t.vide).reduce((a, t) => a + tFichiers.results.filter(f => f.transfert === t.id).reduce((x, f) => x + f.taille, 0), 0), stockage_max: STOCKAGE_MAX,
     statuts: lireJSON(r.statuts, r.statut ? [r.statut] : []), statut_hasard: actif(r.statut_hasard, false),
     blocs,
-    plongees: plongees.map(p => ({ ...p, especes: lireJSON(p.especes, []), photos: lireJSON(p.photos, []) })), scores,
+    plongees: plongees.map(p => ({ ...p, especes: lireJSON(p.especes, []), photos: lireJSON(p.photos, []), milieu: lireJSON(p.milieu, []),
+      formation: p.formation || '', exercices: lireJSON(p.exercices, []) })), scores,
     playlist: (() => { const p = lireJSON(r.playlist, null); return Array.isArray(p) ? p : (r.musique_id ? [{ id: r.musique_id, titre: r.musique_titre || '', artiste: r.musique_artiste || '' }] : []); })(),
     live: { actif: actif(r.live_actif, false), lien: r.live_lien || '', texte: r.live_texte || '' },
     theme: r.theme || 'auto', theme_du_jour: themeDuJour(Date.now(), r.anniversaire || ''), anniversaire: r.anniversaire || '', fete_messages: lireJSON(r.fete_messages, {}),
@@ -1507,16 +1509,20 @@ async function adminEcrire(request, env) {
       const precis = (v) => (v === null || v === undefined || v === '' ? null : Number.isFinite(+v) ? Math.round(+v * 1e5) / 1e5 : null);
       const especes = [...new Set((Array.isArray(c.especes) ? c.especes : []).map(String).filter(e => /^[a-z_]{2,30}$/.test(e)))].slice(0, 40);
       const photos = [...new Set((Array.isArray(c.photos) ? c.photos : []).map(String).filter(id => /^[a-z0-9]{8}$/.test(id)))].slice(0, 12);
+      // Comme sur le carnet papier : océan / lagon / dérivante, et les exercices d'une plongée de formation
+      const milieu = MILIEUX.filter(m => Array.isArray(c.milieu) && c.milieu.includes(m));
+      const exercices = [...new Set((Array.isArray(c.exercices) ? c.exercices : []).map(String).filter(e => /^[a-z_]{2,30}$/.test(e)))].slice(0, 30);
       const valeurs = [jour, spot, ile, lat === null ? null : precis(c.lat), lon === null ? null : precis(c.lon),
         nombreBorne(c.profondeur, 0, 150), nombreBorne(c.duree, 1, 600) === null ? null : Math.round(+c.duree), nombreBorne(c.temperature, 0, 40),
-        nombreBorne(c.visibilite, 0, 100) === null ? null : Math.round(+c.visibilite), JSON.stringify(especes), nettoyerTexte(c.note, 1500), JSON.stringify(photos)];
+        nombreBorne(c.visibilite, 0, 100) === null ? null : Math.round(+c.visibilite), JSON.stringify(especes), nettoyerTexte(c.note, 1500), JSON.stringify(photos),
+        JSON.stringify(milieu), nettoyer(c.formation, 40), JSON.stringify(exercices)];
       if (c.action === 'plongee_ajouter') {
-        const r = await DB.prepare(`INSERT INTO plongees (jour, spot, ile, lat, lon, profondeur, duree, temperature, visibilite, especes, note, photos, cree)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...valeurs, Date.now()).run();
+        const r = await DB.prepare(`INSERT INTO plongees (jour, spot, ile, lat, lon, profondeur, duree, temperature, visibilite, especes, note, photos, milieu, formation, exercices, cree)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...valeurs, Date.now()).run();
         return json({ ok: true, id: r.meta.last_row_id });
       }
       await DB.prepare(`UPDATE plongees SET jour = ?, spot = ?, ile = ?, lat = ?, lon = ?, profondeur = ?, duree = ?, temperature = ?, visibilite = ?,
-        especes = ?, note = ?, photos = ? WHERE id = ?`).bind(...valeurs, +c.id).run();
+        especes = ?, note = ?, photos = ?, milieu = ?, formation = ?, exercices = ? WHERE id = ?`).bind(...valeurs, +c.id).run();
       break;
     }
     case 'plongee_supprimer':
@@ -1537,7 +1543,8 @@ async function adminEcrire(request, env) {
 }
 
 async function exporter(env) {
-  const tables = ['compteurs', 'reglages', 'messages', 'liens', 'raccourcis', 'stats_jour', 'fichiers', 'contacts', 'blocs', 'transferts', 'transfert_fichiers', 'notes', 'clics_jour'];
+  await assurerTables(env);
+  const tables = ['compteurs', 'reglages', 'messages', 'liens', 'raccourcis', 'stats_jour', 'fichiers', 'contacts', 'blocs', 'transferts', 'transfert_fichiers', 'notes', 'clics_jour', 'plongees'];
   const donnees = {};
   for (const t of tables) donnees[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
   // On ne met pas les mots de passe (même chiffrés) dans la sauvegarde
@@ -1565,6 +1572,10 @@ async function assurerTables(env) {
   ]);
   // Trajectoire de la partie, pour le fantôme du jeu (ajoutée après coup : la colonne peut déjà exister)
   try { await env.DB.prepare('ALTER TABLE scores ADD COLUMN trace TEXT').run(); } catch {}
+  // Océan / lagon / dérivante, formation et exercices (ajoutés après coup, comme sur le carnet papier)
+  for (const col of ["milieu TEXT NOT NULL DEFAULT '[]'", "formation TEXT NOT NULL DEFAULT ''", "exercices TEXT NOT NULL DEFAULT '[]'"]) {
+    try { await env.DB.prepare('ALTER TABLE plongees ADD COLUMN ' + col).run(); } catch {}
+  }
   tablesPretes = true;
 }
 // Nombre dans une plage raisonnable (sinon vide), arrondi au dixième
@@ -1588,6 +1599,7 @@ async function plongeesPubliques(env) {
   const plongees = results.map(p => ({
     id: p.id, jour: p.jour, spot: p.spot, ile: p.ile, lat: p.lat, lon: p.lon, profondeur: p.profondeur, duree: p.duree,
     temperature: p.temperature, visibilite: p.visibilite, especes: lireJSON(p.especes, []), note: p.note,
+    milieu: lireJSON(p.milieu, []), formation: p.formation || '', exercices: lireJSON(p.exercices, []),
     photos: lireJSON(p.photos, []).map(id => parId[id]).filter(Boolean)
   }));
   return json({ plongees }, { headers: { 'cache-control': 'public, max-age=30' } });
