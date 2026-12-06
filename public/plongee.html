@@ -174,6 +174,11 @@
   .ardoise .formation strong { display: block; font-size: .9375rem; color: #6B4E00; }
   .ardoise .formation ul { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: .3rem 0 0; padding: 0; list-style: none; font-size: 1.3rem; line-height: 1.25; color: #253A35; }
   .ardoise .formation li::before { content: "✓ "; color: #1F7A4D; }
+  .partager { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; margin-top: .9rem; padding: 0 1.1rem; border: 0; border-radius: 999px; cursor: pointer;
+    background: #0E5A66; color: #fff; font: 600 .9375rem "Instrument Sans", sans-serif; transition: background .2s; }
+  .partager:hover { background: #0B4650; }
+  .partager:disabled { cursor: progress; opacity: .75; }
+  .partager svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .milieux { margin: 1.6rem 0 0; font-size: clamp(1.25rem, 2.2vw, 1.5rem); opacity: .9; }
   .photos { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
   .photos a { flex: none; width: min(46%, 240px); aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; scroll-snap-align: start; background: #CFE9E6; }
@@ -349,6 +354,7 @@
         ${p.especes.length ? `<ul class="vus" aria-label="Espèces croisées">${p.especes.filter(k => ESP[k]).map(k => `<li>${ESP[k].e} ${echappe(ESP[k].nom)}</li>`).join('')}</ul>` : ''}
         ${p.note ? `<p class="ecrit note">${echappe(p.note)}</p>` : ''}
         ${p.photos.length ? `<div class="photos">${p.photos.map(f => `<a href="${f.url}" target="_blank" rel="noopener"><img src="${f.url}" alt="${echappe(f.legende || 'Photo de la plongée à ' + p.spot)}" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
+        <button type="button" class="partager" data-partager="${p.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Partager en image<span class="vh"> la plongée à ${echappe(p.spot)}</span></button>
       </div>
     </article>`;
   };
@@ -384,11 +390,11 @@
       s.spots.add(p.spot.trim().toLowerCase()); if (p.ile) s.iles.add(p.ile.trim().toLowerCase());
       if (/niveau\s*1|\bn1\b|\bow\b|open water/i.test(p.formation || '')) s.n1 = true;
       else if (s.n1 && !p.formation && !(p.exercices || []).length) s.explo = true;
-      BADGES.forEach((b, i) => { if (!(i in gagne) && atteint(b)) gagne[i] = p.jour; });
+      BADGES.forEach((b, i) => { if (!(i in gagne) && atteint(b)) gagne[i] = p; });
     });
     return BADGES.map((b, i) => {
       const progres = b.obj ? b.obj(s) : null;
-      return { ...b, quand: gagne[i] || null, progres };
+      return { ...b, quand: gagne[i] ? gagne[i].jour : null, par: gagne[i] ? gagne[i].id : null, progres };
     });
   };
   const dateCourte = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -400,6 +406,117 @@
       ${!b.quand && b.progres ? `<span class="barre" aria-hidden="true"><i style="--v:${clamp(v / max).toFixed(3)}"></i></span>` : ''}
       <small>${b.quand ? '' : '<span class="vh">À débloquer : </span>'}${detail}</small></li>`;
   }).join('');
+
+  /* ---------- Une plongée en image à partager (format story 1080 × 1920, dessinée dans le navigateur) ---------- */
+  let parPlongee = {}, toutes = [];
+  const chargerImage = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  const coupe = (ctx, texte, largeur) => {
+    const lignes = []; let l = '';
+    String(texte).split(/\s+/).forEach(m => { const t = l ? l + ' ' + m : m; if (ctx.measureText(t).width > largeur && l) { lignes.push(l); l = m; } else l = t; });
+    if (l) lignes.push(l); return lignes;
+  };
+  const arrondi = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
+  const dessinerStory = async (p) => {
+    const L = 1080, H = 1920, M = 84, c = document.createElement('canvas'); c.width = L; c.height = H;
+    const ctx = c.getContext('2d');
+    await Promise.all(['900 80px Anybody', '600 60px Caveat', '600 40px "Instrument Sans"', '400 40px "Instrument Sans"'].map(f => document.fonts.load(f).catch(() => {})));
+    const T = (poids, taille, famille = '"Instrument Sans", system-ui, sans-serif') => { ctx.font = `${poids} ${taille}px ${famille}`; };
+    // L'eau : du lagon à la nuit, comme quand on descend sur la page
+    const eau = ctx.createLinearGradient(0, 0, 0, H);
+    [['#7FDCDC', 0], ['#2EC4C6', .18], ['#138A97', .38], ['#0E5A78', .55], ['#0B3A5A', .72], ['#071A33', 1]].forEach(([col, o]) => eau.addColorStop(o, col));
+    ctx.fillStyle = eau; ctx.fillRect(0, 0, L, H);
+    const hautPhoto = 760;
+    const photo = p.photos && p.photos[0] ? await chargerImage(p.photos[0].url) : null;
+    if (photo) {
+      const r = Math.max(L / photo.width, hautPhoto / photo.height), w = photo.width * r, h = photo.height * r;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L, hautPhoto); ctx.clip();
+      ctx.drawImage(photo, (L - w) / 2, (hautPhoto - h) / 2, w, h); ctx.restore();
+      const fondu = ctx.createLinearGradient(0, hautPhoto - 320, 0, hautPhoto + 2);
+      fondu.addColorStop(0, 'rgba(19,133,148,0)'); fondu.addColorStop(1, '#138594');   // la couleur de l'eau à cette hauteur
+      ctx.fillStyle = fondu; ctx.fillRect(0, hautPhoto - 320, L, 322);
+    } else {
+      // Pas de photo : des rayons de soleil et des bulles
+      ctx.save(); ctx.globalAlpha = .16; ctx.fillStyle = '#fff';
+      for (let i = 0; i < 6; i++) { ctx.beginPath(); const x = 80 + i * 180; ctx.moveTo(x, 0); ctx.lineTo(x + 70, 0); ctx.lineTo(x - 60, hautPhoto); ctx.lineTo(x - 150, hautPhoto); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
+    [[930, 1500, 18], [985, 1400, 11], [900, 1330, 26], [1010, 1240, 9], [140, 980, 14]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.restore();
+    // N° de plongée et marque
+    T(900, 46, 'Anybody, sans-serif'); const num = 'N°' + String(numero[p.id] || '').padStart(2, '0'), wn = ctx.measureText(num).width + 44;
+    ctx.fillStyle = '#FFC93C'; arrondi(ctx, M, 84, wn, 76, 16); ctx.fill();
+    ctx.fillStyle = '#071A33'; ctx.textBaseline = 'middle'; ctx.fillText(num, M + 22, 124);
+    T(600, 34); ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.shadowColor = 'rgba(7,26,51,.5)'; ctx.shadowBlur = 12;
+    ctx.fillText('Carnet de plongée · Landry', L - M, 124); ctx.shadowBlur = 0; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    // Le spot, en grand
+    let y = hautPhoto + 40, taille = 150, lignes;
+    do { T(900, taille, 'Anybody, sans-serif'); ctx.letterSpacing = '-2px'; lignes = coupe(ctx, p.spot.toUpperCase(), L - 2 * M); taille -= 10; } while ((lignes.length > 2 || lignes.some(l => ctx.measureText(l).width > L - 2 * M)) && taille > 70);
+    ctx.fillStyle = '#fff'; lignes.slice(0, 2).forEach(l => { y += taille * .92; ctx.fillText(l, M, y); }); ctx.letterSpacing = '0px';
+    T(400, 38); ctx.fillStyle = '#BFEAF2'; y += 66;
+    ctx.fillText(dateLongue(p.jour).replace(/^./, m => m.toUpperCase()) + (p.ile ? ' · ' + p.ile : ''), M, y);
+    // Les chiffres
+    y += 140; let x = M;
+    [[p.profondeur != null ? nb(p.profondeur, 1) : null, 'm', 'profondeur'], [p.duree || null, 'min', 'sous l\'eau'], [p.temperature != null ? nb(p.temperature, 1) : null, '°C', 'eau']].filter(v => v[0] != null).forEach(([v, u, legende]) => {
+      T(900, 140, 'Anybody, sans-serif'); ctx.fillStyle = '#FFC93C'; ctx.fillText(v, x, y); const wv = ctx.measureText(v).width;
+      T(600, 44); ctx.fillStyle = '#fff'; ctx.fillText(u, x + wv + 10, y);
+      T(400, 30); ctx.fillStyle = '#9FD4DB'; ctx.fillText(legende, x, y + 46);
+      x += Math.max(wv + ctx.measureText(u).width + 90, 300);
+    });
+    // Pastilles : océan / lagon / dérivante, puis les espèces
+    y += 110; x = M; T(600, 34);
+    const pastilles = [...(p.milieu || []).filter(k => MIL[k]).map(k => [MIL[k], false]), ...p.especes.filter(k => ESP[k]).map(k => [ESP[k].e + ' ' + ESP[k].nom, true])];
+    const b = (parPlongee[p.id] || [])[0];
+    const limite = b ? H - 345 : H - 190;
+    let rangs = 0;
+    for (const [t, plein] of pastilles) {
+      const w = ctx.measureText(t).width + 48;
+      if (x + w > L - M) { x = M; y += 76; if (++rangs > 2 || y > limite - 10) break; }
+      ctx.fillStyle = plein ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,0)'; arrondi(ctx, x, y - 46, w, 64, 32); ctx.fill();
+      if (!plein) { ctx.strokeStyle = 'rgba(191,234,242,.6)'; ctx.lineWidth = 2.5; ctx.stroke(); }
+      ctx.fillStyle = '#fff'; ctx.fillText(t, x + 24, y - 2); x += w + 14;
+    }
+    // La note, écrite à la main, dans la place qui reste au-dessus du badge (ou du pied)
+    if (p.note) {
+      T(600, 64, 'Caveat, cursive'); ctx.fillStyle = '#FFC93C';
+      const n = coupe(ctx, '« ' + p.note.replace(/\s+/g, ' ').trim() + ' »', L - 2 * M);
+      const place = Math.max(0, Math.floor((limite - (y + 10)) / 74));
+      n.slice(0, Math.min(3, place)).forEach((l, i, t) => { y += 84; ctx.fillText(i === t.length - 1 && n.length > t.length ? l.replace(/\s*\S+$/, ' … »') : l, M, y); });
+    }
+    // Badge débloqué ce jour-là, posé juste au-dessus du pied
+    if (b) {
+      y = H - 335; ctx.fillStyle = 'rgba(255,255,255,.12)'; arrondi(ctx, M, y, L - 2 * M, 136, 30); ctx.fill();
+      ctx.fillStyle = '#FFC93C'; ctx.beginPath(); ctx.arc(M + 80, y + 68, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.stroke();
+      T(400, 50); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.e, M + 80, y + 71); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      T(600, 26); ctx.fillStyle = '#FFC93C'; ctx.fillText((parPlongee[p.id].length > 1 ? parPlongee[p.id].length + ' BADGES DÉBLOQUÉS' : 'BADGE DÉBLOQUÉ'), M + 160, y + 56);
+      T(600, 42); ctx.fillStyle = '#fff'; ctx.fillText(b.nom, M + 160, y + 104);
+    }
+    // Pied : l'adresse pour revenir sur le site
+    ctx.fillStyle = 'rgba(191,234,242,.35)'; ctx.fillRect(M, H - 150, L - 2 * M, 2);
+    T(600, 36); ctx.fillStyle = '#fff'; ctx.fillText('landrypf.com/plongee', M, H - 86);
+    T(400, 30); ctx.fillStyle = '#9FD4DB'; ctx.textAlign = 'right'; ctx.fillText('Tahiti 🌺', L - M, H - 86); ctx.textAlign = 'left';
+    return c;
+  };
+  const partager = async (id, bouton) => {
+    const p = toutes.find(x => x.id === id); if (!p) return;
+    const avant = bouton.innerHTML, dire = (m) => { bouton.textContent = m; setTimeout(() => { bouton.innerHTML = avant; }, 2500); }; bouton.disabled = true; bouton.textContent = 'Préparation…';
+    try {
+      const c = await dessinerStory(p);
+      const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9));
+      const nom = `plongee-${String(numero[id]).padStart(2, '0')}-${p.spot.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.jpg`;
+      const fichier = new File([blob], nom, { type: 'image/jpeg' });
+      const lien = location.origin + '/plongee#plongee-' + id;
+      if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+        try { await navigator.share({ files: [fichier], title: p.spot, text: `Ma plongée à ${p.spot} 🤿 ${lien}` }); } catch (e) { if (e.name !== 'AbortError') throw e; }
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        dire('Image téléchargée ✓'); bouton.disabled = false; return;
+      }
+    } catch { dire('Impossible, réessaie'); bouton.disabled = false; return; }
+    bouton.innerHTML = avant; bouton.disabled = false;
+  };
 
   const afficher = (liste, demo) => {
     const z = $('#contenu');
@@ -420,6 +537,9 @@
     const chrono = [...plongees].sort((a, b) => a.jour.localeCompare(b.jour) || a.id - b.id);
     numero = Object.fromEntries(chrono.map((p, i) => [p.id, i + 1]));
     const badges = calculerBadges(chrono);
+    parPlongee = {};
+    badges.forEach(b => { if (b.par != null) (parPlongee[b.par] ||= []).push(b); });
+    toutes = plongees;
     // Visibles : ceux gagnés (le plus récent d'abord) et les 3 plus proches ; les autres sont repliés
     const avance = (b) => b.progres ? clamp(b.progres[0] / b.progres[1]) : 0;
     const gagnes = badges.filter(b => b.quand).sort((a, b) => b.quand.localeCompare(a.quand));
@@ -482,6 +602,7 @@
     const versSpot = (nom) => { const p = plongees.find(x => x.spot === nom); if (p) aller(p.id); };
     z.addEventListener('click', (e) => {
       const s = e.target.closest('.spot'); if (s) return versSpot(s.dataset.spot);
+      const pa = e.target.closest('[data-partager]'); if (pa) return partager(+pa.dataset.partager, pa);
       const b = e.target.closest('[data-aller]'); if (b) aller(+b.dataset.aller);
     });
     z.addEventListener('keydown', (e) => { const s = e.target.closest('.spot'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); versSpot(s.dataset.spot); } });
