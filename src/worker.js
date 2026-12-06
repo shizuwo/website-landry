@@ -465,6 +465,8 @@ async function servirFichier(request, env, ctx, id) {
   h.set('content-disposition', `${params.has('dl') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(f.nom)}`);
   h.set('x-content-type-options', 'nosniff');
   h.set('cache-control', protege || f.expire || f.album ? 'private, no-store' : 'public, max-age=3600');
+  // Même adresse, deux réponses (page d'aperçu ou fichier) : le cache du navigateur doit les distinguer
+  if (!params.has('raw') && !params.has('dl')) h.set('vary', 'Sec-Fetch-Dest, Accept');
   if (f.type === 'text/html' || f.type === 'image/svg+xml') h.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
 
   let status = 200;

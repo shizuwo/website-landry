@@ -2003,7 +2003,8 @@
     fichier: (id, el) => { const f = D.fichiers.find(x => x.id === id); return [
       { l: 'Copier le lien', f: () => copier(SITE + f.court) },
       { l: 'QR code', f: () => montrerQr(SITE + f.court, f.nom) },
-      { l: 'Ouvrir', f: () => window.open(f.url, '_blank', 'noopener') },
+      // Le lien court ouvre la page d'aperçu (f.url, déjà en cache comme miniature, ressortirait l'image brute)
+      { l: 'Ouvrir', f: () => window.open(f.court, '_blank', 'noopener') },
       { l: 'Réglages (nom, galerie, album…)', f: () => reglerFichier(f.id) },
       f.type.startsWith('image/') && { l: 'Pivoter à droite ↻', f: () => pivoter(f.id, 90) },
       f.type.startsWith('image/') && { l: 'Pivoter à gauche ↺', f: () => pivoter(f.id, -90) },
