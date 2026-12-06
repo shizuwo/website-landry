@@ -105,6 +105,17 @@
   langue(document.documentElement.lang || 'fr');
   window.menuLangue = langue;
 
+  // Ordre et pages affichées, choisis dans l'admin (gardés en cache pour ne pas voir le menu bouger au chargement)
+  const ul = nav.querySelector('.tire-liste');
+  const ordonner = (menu) => {
+    if (!Array.isArray(menu) || !menu.some(m => m.visible)) return;
+    menu.forEach(m => {
+      const li = ul.querySelector(`a[data-cle="${m.cle}"]`)?.parentElement;
+      if (li) { ul.appendChild(li); li.hidden = !m.visible; }
+    });
+  };
+  try { ordonner(JSON.parse(localStorage.getItem('menu-ordre'))); } catch {}
+
   /* Bannière d'annonce (réglée depuis l'admin) */
   const cssB = `
   .banniere{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);translate:-50% 0;z-index:95;width:max-content;max-width:min(560px,92vw);
@@ -181,6 +192,7 @@
   };
 
   fetch('/api/infos').then(r => r.ok ? r.json() : null).then(d => {
+    if (d && d.menu) { ordonner(d.menu); try { localStorage.setItem('menu-ordre', JSON.stringify(d.menu)); } catch {} }
     if (d && d.theme) appliquerTheme(d.theme, d.theme_texte);
     // Compte à rebours : une petite étiquette « Heiva dans 5 jours » sous le menu
     if (d && d.prochaine && !d.theme) {

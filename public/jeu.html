@@ -118,7 +118,7 @@
       <ul class="regles">
         <li><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M7 16a10 9 0 0 1 20 0Z" fill="#F7A8C8"/><path d="M10 17c0 6-2 9-2 11M14 17c0 6 1 8-1 11M19 17c0 6-1 8 1 11M24 17c0 6 2 9 2 11" stroke="#E07AA6" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span><b>Mange les méduses</b> : +10 points chacune</span></li>
         <li><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M9 8h16l-2 20H11Z" fill="#E9EEF0" stroke="#9AAAB0" stroke-width="2" stroke-linejoin="round"/><path d="M13 8c0-3 8-3 8 0" stroke="#9AAAB0" stroke-width="2" fill="none"/></svg><span><b>Évite</b> les sacs plastiques, les filets et les hameçons</span></li>
-        <li><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="11" cy="20" r="5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="22" cy="12" r="3.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="24" cy="24" r="2.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/></svg><span><b>Remonte respirer</b> à la surface quand l'air baisse</span></li>
+        <li><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="11" cy="20" r="5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="22" cy="12" r="3.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="24" cy="24" r="2.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/></svg><span><b>Remonte respirer</b> quand l'air baisse, mais ne traîne pas : là-haut, pas de points et des pirogues</span></li>
       </ul>
       <button class="btn" id="btn-jouer" type="button">Jouer</button>
       <p class="commandes">Au doigt ou à la souris : la honu suit. Au clavier : flèches ↑ ↓ (Espace pour la pause).</p>
@@ -177,13 +177,14 @@
   /* ---------- État du jeu ---------- */
   const SURFACE = () => H * 0.12;            // la bande où l'on respire
   const FOND = () => H * 0.9;                 // le sable
-  let etat = 'depart', t = 0, debut = 0, vitesse = 0, distance = 0, meduses = 0, air = 1, objets = [], prochain = 0, decor = [];
+  let etat = 'depart', t = 0, debut = 0, vitesse = 0, distance = 0, points = 0, tempsSurface = 0, meduses = 0, air = 1, objets = [], prochain = 0, decor = [];
   const honu = { x: 0, y: 0, cible: 0, vy: 0, angle: 0, rayon: 22 };
   let record = +lire('honu-record', 0) || 0;
-  const scoreActuel = () => Math.floor(distance / 60) + meduses * 10;
+  // Les points de distance ne comptent que sous l'eau : rester à la surface ne rapporte rien
+  const scoreActuel = () => Math.floor(points / 60) + meduses * 10;
 
   const initialiser = () => {
-    t = 0; distance = 0; meduses = 0; air = 1; objets = []; prochain = 0.8; vitesse = 170;
+    t = 0; distance = 0; points = 0; tempsSurface = 0; meduses = 0; air = 1; objets = []; prochain = 0.8; vitesse = 170;
     honu.x = Math.max(70, L * 0.22); honu.y = honu.cible = H * 0.45; honu.vy = 0;
     honu.rayon = clamp(Math.min(L, H) * 0.035, 16, 26);
     decor = Array.from({ length: 14 }, (_, i) => ({ x: i / 14 * L * 1.4, h: 30 + Math.random() * 70, type: i % 3, teinte: Math.random() }));
@@ -239,6 +240,7 @@
   };
 
   const touche = (o) => {
+    if (o.type === 'vaa') return honu.y < SURFACE() + honu.rayon * 0.4 && honu.x + honu.rayon > o.x - o.l / 2 && honu.x - honu.rayon < o.x + o.l / 2;
     if (o.type === 'filet') return honu.x + honu.rayon * 0.8 > o.x && honu.x - honu.rayon * 0.8 < o.x + o.l && honu.y + honu.rayon * 0.6 > o.y;
     return Math.hypot(o.x - honu.x, o.y - honu.y) < o.r + honu.rayon * 0.75;
   };
@@ -247,6 +249,8 @@
     t += dt;
     vitesse = 170 + Math.min(t, 120) * 2.2;
     distance += vitesse * dt;
+    const aLaSurface = honu.y < SURFACE();
+    if (!aLaSurface) points += vitesse * dt;
     // Déplacement : la honu suit la cible en douceur (ou les flèches)
     if (touches.has('ArrowUp') || touches.has('w') || touches.has('z')) viser(honu.cible - 420 * dt);
     if (touches.has('ArrowDown') || touches.has('s')) viser(honu.cible + 420 * dt);
@@ -255,17 +259,20 @@
     honu.vy = (honu.y - ancien) / Math.max(dt, 0.001);
     honu.angle = clamp(honu.vy / 900, -0.45, 0.45);
     // Air : il baisse sous l'eau, remonte vite à la surface
-    if (honu.y < SURFACE()) air = Math.min(1, air + dt * 0.55);
+    if (aLaSurface) air = Math.min(1, air + dt * 0.55);
     else air -= dt / 11;
+    // Qui traîne à la surface croise une pirogue : on respire, puis on replonge
+    tempsSurface = aLaSurface ? tempsSurface + dt : 0;
+    if (tempsSurface > 2.2 && !objets.some(o => o.type === 'vaa')) objets.push({ type: 'vaa', x: L + 80, y: SURFACE() - 6, l: Math.max(110, L * 0.12), r: 0 });
     if (air <= 0) return finir("La honu a manqué d'air… pense à remonter respirer !");
     // Objets
     prochain -= dt; if (prochain <= 0) ajouterObjet();
     for (const o of objets) {
-      o.x -= vitesse * dt * (o.type === 'meduse' ? 0.82 : 1);
+      o.x -= vitesse * dt * (o.type === 'meduse' ? 0.82 : o.type === 'vaa' ? 1.9 : 1);
       if (o.type === 'meduse' || o.type === 'sac') o.y += Math.sin(t * 2 + o.ph) * 18 * dt;
       if (!o.fini && touche(o)) {
         if (o.type === 'meduse') { o.fini = true; meduses++; bulles(o.x, o.y, '#F7A8C8'); if (navigator.vibrate) navigator.vibrate(8); }
-        else return finir({ sac: 'Oh non, un sac plastique… la honu l\'a pris pour une méduse.', filet: 'Prise dans un filet fantôme. Il en traîne trop dans l\'océan.', hamecon: 'Accrochée à un hameçon. Ouch.' }[o.type]);
+        else return finir({ sac: 'Oh non, un sac plastique… la honu l\'a pris pour une méduse.', filet: 'Prise dans un filet fantôme. Il en traîne trop dans l\'océan.', hamecon: 'Accrochée à un hameçon. Ouch.', vaa: 'Bousculée par une pirogue ! La surface, c\'est pour respirer, pas pour flâner.' }[o.type]);
       }
     }
     objets = objets.filter(o => !o.fini && o.x > -120);
@@ -339,6 +346,14 @@
       for (let x = 0; x <= o.l; x += 11.5) { ctx.beginPath(); ctx.moveTo(o.x + x, o.y); ctx.lineTo(o.x + x + Math.sin(s * 2 + x) * 3, o.y + o.h); ctx.stroke(); }
       for (let y = 0; y <= o.h; y += 11.5) { ctx.beginPath(); ctx.moveTo(o.x, o.y + y); ctx.lineTo(o.x + o.l, o.y + y); ctx.stroke(); }
       ctx.fillStyle = '#F2A25C'; ctx.beginPath(); ctx.arc(o.x + o.l / 2, o.y - 6, 7, 0, Math.PI * 2); ctx.fill();
+    } else if (o.type === 'vaa') {
+      // Va'a : coque rouge, balancier, deux rameurs
+      const x = o.x, y = o.y, l = o.l;
+      ctx.fillStyle = '#B3212E'; ctx.beginPath(); ctx.moveTo(x - l / 2, y - 6); ctx.quadraticCurveTo(x, y + 16, x + l / 2, y - 8); ctx.lineTo(x + l / 2 - 8, y - 4); ctx.quadraticCurveTo(x, y + 8, x - l / 2 + 6, y - 4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#5A3A1E'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - l * 0.15, y - 2); ctx.lineTo(x - l * 0.1, y - 22); ctx.moveTo(x + l * 0.2, y - 2); ctx.lineTo(x + l * 0.25, y - 22); ctx.stroke();
+      ctx.fillStyle = '#FFFDF8'; ctx.beginPath(); ctx.ellipse(x, y - 24, l * 0.28, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#14261F'; [-0.25, 0.1].forEach(k => { ctx.beginPath(); ctx.arc(x + k * l, y - 14, 5, 0, Math.PI * 2); ctx.fill(); });
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + l / 2, y); ctx.quadraticCurveTo(x + l / 2 + 20, y + 4, x + l / 2 + 40, y); ctx.stroke();
     } else if (o.type === 'hamecon') {
       ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(o.x, 0); ctx.lineTo(o.x, o.y - 10); ctx.stroke();

@@ -703,6 +703,13 @@
       </form>
     </section>
 
+    <section data-onglet="reglages" data-nom="Menu" id="s-menu">
+      <h2>Menu du site</h2>
+      <p class="aide">L'ordre des pages dans le menu déroulant, et celles qu'on y voit. Une page cachée reste accessible par son adresse.</p>
+      <div id="menu-pages" class="boite"></div>
+      <p class="erreur" id="err-menu" role="alert"></p>
+    </section>
+
     <section data-onglet="reglages" data-nom="Bannière" id="s-banniere">
       <h2>Bannière d'annonce</h2>
       <form id="form-banniere" class="boite" novalidate>
@@ -2046,6 +2053,35 @@
   $('#fermer-apercu').addEventListener('click', () => $('#fen-apercu').close());
 
   /* =====================================================================
+     Menu du site : ordre et pages affichées
+     ===================================================================== */
+  const NOMS_MENU = { accueil: 'Accueil', galerie: 'Galerie', plongee: 'Plongée', jeu: 'Jeu Honu', album: 'Album privé', liens: 'Mes liens' };
+  const AIDE_MENU = { jeu: 'Aussi accessible depuis la page Plongée', album: 'Protégé par mot de passe' };
+  const afficherMenu = () => {
+    const zone = $('#menu-pages');
+    const liste = (D.menu || []).map(m => ({ ...m }));
+    const enregistrer = () => action({ action: 'menu', liste }, $('#err-menu'));
+    zone.innerHTML = '';
+    liste.forEach((m, i) => {
+      const l = document.createElement('div'); l.className = 'interrupteur';
+      l.innerHTML = `<span style="display:flex;align-items:center;gap:6px">
+          <button type="button" class="gris" data-sens="-1" aria-label="Monter ${NOMS_MENU[m.cle]}" ${i === 0 ? 'disabled' : ''} style="padding:4px 10px">↑</button>
+          <button type="button" class="gris" data-sens="1" aria-label="Descendre ${NOMS_MENU[m.cle]}" ${i === liste.length - 1 ? 'disabled' : ''} style="padding:4px 10px">↓</button>
+          <span>${NOMS_MENU[m.cle]}${AIDE_MENU[m.cle] ? `<small>${AIDE_MENU[m.cle]}</small>` : ''}</span></span>
+        <label class="bascule" title="Afficher dans le menu"><input type="checkbox" ${m.visible ? 'checked' : ''} aria-label="Afficher ${NOMS_MENU[m.cle]} dans le menu"><span></span></label>`;
+      l.querySelectorAll('[data-sens]').forEach(b => b.addEventListener('click', () => {
+        const j = i + +b.dataset.sens; [liste[i], liste[j]] = [liste[j], liste[i]]; enregistrer();
+      }));
+      l.querySelector('input').addEventListener('change', (e) => {
+        m.visible = e.target.checked;
+        if (!liste.some(x => x.visible)) { e.target.checked = m.visible = true; $('#err-menu').textContent = 'Garde au moins une page dans le menu.'; return; }
+        enregistrer();
+      });
+      zone.appendChild(l);
+    });
+  };
+
+  /* =====================================================================
      Chargement des données
      ===================================================================== */
   const charger = async () => {
@@ -2061,7 +2097,7 @@
     if (!$('#s-musique').contains(document.activeElement)) playlist = D.playlist.map(p => ({ ...p }));
     afficherTableau(); afficherVersion(); afficherStats(); afficherLiens(); afficherStatuts(); afficherPlaylist(); afficherBlocs();
     afficherEmplacements(); afficherTextes(); afficherFichiers(); afficherMessages(); afficherCourts(); afficherTheme(); afficherTransferts(); afficherNotes(); afficherDemandes(); afficherCorbeille();
-    afficherPlongees(); afficherScores();
+    afficherPlongees(); afficherScores(); afficherMenu();
     fdispo.querySelector(`[value="${D.disposition || 'infos'}"]`).checked = true;
     $(`#form-palette [value="${D.palette || 'auto'}"]`).checked = true;
     majPastilles();

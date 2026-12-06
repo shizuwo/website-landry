@@ -20,6 +20,14 @@ const DEPOT = 'shizuwo/website-landry';
 const TAILLE_MAX = 100 * 1024 * 1024; // 100 Mo par fichier
 const STOCKAGE_MAX = 10 * 1000 ** 3;    // 10 Go (offre gratuite R2)
 const STOCKAGE_LIMITE = STOCKAGE_MAX - 50 * 1000 ** 2; // on bloque un peu avant, par sécurité
+// Pages du menu déroulant (ordre par défaut) ; l'admin choisit l'ordre et celles qu'on affiche
+const PAGES_MENU = ['accueil', 'galerie', 'plongee', 'jeu', 'album', 'liens'];
+const lireMenu = (v) => {
+  const l = lireJSON(v, []), vus = new Set();
+  const ok = (Array.isArray(l) ? l : []).filter(x => x && PAGES_MENU.includes(x.cle) && !vus.has(x.cle) && vus.add(x.cle)).map(x => ({ cle: x.cle, visible: x.visible !== false }));
+  PAGES_MENU.forEach(k => { if (!vus.has(k)) ok.push({ cle: k, visible: true }); });
+  return ok;
+};
 const PAGES_VUES = new Set(['accueil', 'bio', 'galerie', 'plongee', 'jeu']);
 // Textes modifiables de la page d'accueil, avec leur longueur maximale
 const TEXTES_ACCUEIL = {
@@ -220,7 +228,7 @@ const fichierPublic = (f, now = Date.now()) => f && !f.mdp && (!f.expire || f.ex
 async function infos(env) {
   const [mauruuru, { results }] = await Promise.all([
     compteur(env, 'mauruuru'),
-    env.DB.prepare("SELECT cle, valeur FROM reglages WHERE cle IN ('statut','statuts','statut_hasard','evt_titre','evt_date','evt_lien','livre_actif','contact_actif','banniere_active','banniere_texte','banniere_lien','musique_active','musique_id','musique_titre','musique_artiste','playlist','banniere_debut','banniere_fin','live_actif','live_lien','live_texte','theme','legal_nom','legal_email','disposition','anniversaire','fete_messages','bio_palette')").all()
+    env.DB.prepare("SELECT cle, valeur FROM reglages WHERE cle IN ('statut','statuts','statut_hasard','evt_titre','evt_date','evt_lien','livre_actif','contact_actif','banniere_active','banniere_texte','banniere_lien','musique_active','musique_id','musique_titre','musique_artiste','playlist','banniere_debut','banniere_fin','live_actif','live_lien','live_texte','theme','legal_nom','legal_email','disposition','anniversaire','fete_messages','bio_palette','menu')").all()
   ]);
   const r = Object.fromEntries(results.map(x => [x.cle, x.valeur]));
   const d = +r.evt_date || 0;
@@ -263,7 +271,8 @@ async function infos(env) {
     statuts: actif(r.statut_hasard, false) ? lireJSON(r.statuts, []).filter(Boolean) : null,
     livre: actif(r.livre_actif), contact: actif(r.contact_actif),
     live, theme, theme_texte: theme ? (messages[theme] || '') : '', prochaine, blocs,
-    palette: PALETTES.has(r.bio_palette) ? r.bio_palette : 'auto', disposition: r.disposition === 'liens' ? 'liens' : 'infos', legal: { nom: r.legal_nom || 'Landry', email: r.legal_email || '' }
+    palette: PALETTES.has(r.bio_palette) ? r.bio_palette : 'auto', disposition: r.disposition === 'liens' ? 'liens' : 'infos', legal: { nom: r.legal_nom || 'Landry', email: r.legal_email || '' },
+    menu: lireMenu(r.menu)
   }, { headers: { 'cache-control': 'public, max-age=15' } });
 }
 
@@ -1073,6 +1082,7 @@ async function adminLire(env) {
     legal: { nom: r.legal_nom || '', email: r.legal_email || '' },
     album_ouvert: !!r.album_mdp,
     accueil_textes: lireJSON(r.accueil_textes, {}),
+    menu: lireMenu(r.menu),
     site: {
       livre_actif: actif(r.livre_actif), contact_actif: actif(r.contact_actif),
       banniere_active: actif(r.banniere_active, false), banniere_texte: r.banniere_texte || '', banniere_lien: r.banniere_lien || '',
@@ -1472,6 +1482,16 @@ async function adminEcrire(request, env) {
       if (!f || !String(f.type).startsWith('image/')) return erreur('Choisis une image.');
       if (!fichierPublic(f)) return erreur("Cette image est privée ou expire : elle ne peut pas aller sur l'accueil.");
       await ecrireReglage(env, 'photo:' + c.emplacement, c.id);
+      break;
+    }
+
+    // --- Menu du site : ordre et pages affichées ---
+    case 'menu': {
+      const vus = new Set(), liste = (Array.isArray(c.liste) ? c.liste : []).filter(x => x && PAGES_MENU.includes(x.cle) && !vus.has(x.cle) && vus.add(x.cle))
+        .map(x => ({ cle: x.cle, visible: x.visible !== false }));
+      PAGES_MENU.forEach(k => { if (!vus.has(k)) liste.push({ cle: k, visible: true }); });
+      if (!liste.some(x => x.visible)) return erreur('Garde au moins une page dans le menu.');
+      await ecrireReglage(env, 'menu', JSON.stringify(liste));
       break;
     }
 
