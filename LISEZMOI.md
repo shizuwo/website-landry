@@ -8,7 +8,7 @@ Chaque modification fusionnée dans `main` est publiée automatiquement sur land
 | Adresse | Fichier | Contenu |
 |---|---|---|
 | landrypf.com | `public/index.html` | Balade animée au scroll (écran de chargement, curseur tiare, tes photos) |
-| landrypf.com/bio | `public/bio.html` | Liens, heure, météo et houle, événement, Mauruuru, livre d'or, contact, 3 langues |
+| landrypf.com/liens (l'ancien /bio y renvoie) | `public/liens.html` | Liens, heure, météo et houle, événement, Mauruuru, livre d'or, contact, 3 langues |
 | landrypf.com/galerie | `public/galerie.html` | Tes photos, façon carnet de voyage |
 | landrypf.com/album | `public/album.html` | Album privé, protégé par mot de passe |
 | landrypf.com/mentions | `public/mentions.html` | Mentions légales (le minimum obligatoire) |
@@ -96,11 +96,11 @@ Les chiffres de l'admin suffisent pour suivre ton site. Pour des statistiques pl
   le bouton **Revert** crée une demande qui annule ses changements.
 - Les nouvelles tables de la base de données ne gênent pas les anciennes versions du site.
 
-## Options dans `public/bio.html` (bloc CONFIG)
+## Options dans `public/liens.html` (bloc CONFIG)
 
 - **Ta musique Spotify** : relie Spotify à ton compte Discord, rejoins le serveur de Lanyard
   (discord.gg/lanyard), puis mets ton ID Discord dans `discordUtilisateurId`.
 
 ## Reo tahiti
 
-Fais relire les textes `TEXTES.ty` de `public/bio.html` par quelqu'un qui parle couramment.
+Fais relire les textes `TEXTES.ty` de `public/liens.html` par quelqu'un qui parle couramment.

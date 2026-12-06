@@ -10,7 +10,7 @@ const erreur = (msg, status = 400) => json({ erreur: msg }, { status });
 const echappe = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Codes de liens courts interdits (déjà utilisés par le site)
-const RESERVES = new Set(['404', 'cadre', 'qr', 'effets', 'envoi', 'admin-sw', 'convertir', 'convertir-worker', 't', 'n', 'd', 'bio', 'admin', 'api', 'go', 'l', 'f', 'galerie', 'index', 'menu', 'icones', 'favicon', 'partage', 'site', 'apple-touch-icon',
+const RESERVES = new Set(['404', 'cadre', 'qr', 'effets', 'envoi', 'admin-sw', 'convertir', 'convertir-worker', 't', 'n', 'd', 'bio', 'liens', 'admin', 'api', 'go', 'l', 'f', 'galerie', 'index', 'menu', 'icones', 'favicon', 'partage', 'site', 'apple-touch-icon',
   'icone-192', 'icone-512', 'monde', 'robots', 'sitemap', 'commun', 'album', 'mentions']);
 const ICONES = new Set(['instagram', 'tiktok', 'youtube', 'facebook', 'snapchat', 'spotify', 'x', 'whatsapp', 'email', 'boutique', 'monde', 'lien']);
 const EMPLACEMENTS = new Set(['p1', 'p2', 'p3', 'c1', 'c2', 'c3', 'c4', 'c5']);
@@ -23,7 +23,7 @@ const STOCKAGE_LIMITE = STOCKAGE_MAX - 50 * 1000 ** 2; // on bloque un peu avant
 const PAGES_VUES = new Set(['accueil', 'bio', 'galerie']);
 // Textes modifiables de la page d'accueil, avec leur longueur maximale
 const TEXTES_ACCUEIL = {
-  hero1: 12, hero2: 12, descends: 40, bande: 120, badge: 18, ile_mot: 10,
+  hero1: 12, hero2: 12, descends: 40, badge: 18, ile_mot: 10,
   p1_legende: 40, p2_legende: 40, p3_legende: 40, ile_texte: 300, tour_titre: 60, tour_note: 60,
   c1_titre: 24, c1_texte: 160, c2_titre: 24, c2_texte: 160, c3_titre: 24, c3_texte: 160, c4_titre: 24, c4_texte: 160, c5_titre: 24, c5_texte: 160,
   soir1: 80, soir2: 80, soir3: 80, soir4: 80, fin_titre: 14, fin_texte: 200
@@ -1003,7 +1003,7 @@ Disallow: /f/
 Sitemap: https://landrypf.com/sitemap.xml
 `;
 async function planDuSite(env) {
-  const pages = [['/', '1.0', 'weekly'], ['/bio', '0.9', 'weekly'], ['/galerie', '0.7', 'weekly'], ['/mentions', '0.2', 'yearly']];
+  const pages = [['/', '1.0', 'weekly'], ['/liens', '0.9', 'weekly'], ['/galerie', '0.7', 'weekly'], ['/mentions', '0.2', 'yearly']];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(([u, p, f]) => `  <url><loc>https://landrypf.com${u}</loc><changefreq>${f}</changefreq><priority>${p}</priority></url>`).join('\n')}
@@ -1556,6 +1556,8 @@ export default {
       }
 
       if ((pathname === '/' || pathname === '/index.html') && (m === 'GET' || m === 'HEAD')) return await pageAccueil(request, env);
+      // L'ancienne adresse /bio renvoie vers /liens (liens déjà partagés, QR codes imprimés…). 1 jour de cache seulement, pour pouvoir revenir en arrière.
+      if (/^\/bio(\.html)?\/?$/.test(pathname)) { const u = new URL(request.url); u.pathname = '/liens'; return new Response(null, { status: 301, headers: { location: u.toString(), 'cache-control': 'public, max-age=86400' } }); }
       // Partage depuis le téléphone sans l'admin installée : on renvoie simplement vers l'admin
       if (pathname === '/admin/partage' && m === 'POST') return Response.redirect(new URL('/admin#outils/transferts', request.url).toString(), 303);
 

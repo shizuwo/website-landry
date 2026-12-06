@@ -45,8 +45,19 @@
   h1 span { display: inline-block; animation: tombe .9s cubic-bezier(.2,1.35,.4,1) both; }
   @keyframes tombe { from { transform: translateY(-80vh) rotate(-20deg); } }
   .sous { margin: 14px 0 0; color: var(--mape); font-size: clamp(1.4rem, 3.5vw, 2rem); rotate: -2deg; }
+  .nombre { display: inline-block; margin: 18px 0 0; padding: .25rem .8rem; border-radius: 999px; background: rgba(255, 253, 248, .55); color: var(--mape); font-weight: 600; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+  ::selection { background: var(--rouge); color: var(--papier); }
+  html { scrollbar-color: var(--mape) var(--lagon); }
 
-  .mur { columns: 4 250px; column-gap: clamp(20px, 3vw, 40px); padding: 30px 6vw 120px; max-width: 1500px; margin: 0 auto; }
+  /* La photo à la une : la première de la galerie, en grand */
+  .une { padding: 30px 6vw 0; max-width: 1500px; margin: 0 auto; }
+  .une .photo { width: fit-content; max-width: 100%; margin: 0 auto clamp(12px, 3vw, 30px); padding: 14px 14px 0; }
+  /* Hauteur limitée à l'écran, largeur tirée du format : la photo reste entière, en hauteur comme en largeur */
+  .une .cadre { width: min(calc(100vw - 12vw - 28px), 900px, calc(72svh * var(--ratio, .8))); }
+  .une .photo figcaption { font-size: 1.7rem; padding: 8px 4px 14px; }
+  .une .scotch { width: 120px; }
+
+  .mur { columns: 4 210px; column-gap: clamp(20px, 3vw, 40px); padding: 30px 6vw 120px; max-width: 1500px; margin: 0 auto; }
   .photo {
     break-inside: avoid; margin: 0 0 clamp(28px, 4vw, 48px); position: relative;
     background: var(--papier); padding: 10px 10px 0; border-radius: 3px; box-shadow: 0 16px 34px rgba(0, 60, 70, .3);
@@ -56,7 +67,9 @@
   .photo.pose { opacity: 1; transform: rotate(var(--r, -2deg)); }
   .photo.pose:hover { transform: rotate(0) scale(1.02); }
   /* Le cadre garde le format choisi dans l'admin (recadrage) ; les photos très hautes sont limitées pour tenir à l'écran */
-  .cadre { display: block; overflow: hidden; border-radius: 2px; background: #EEE; aspect-ratio: var(--ratio, .8); }
+  .cadre { display: block; overflow: hidden; border-radius: 2px; aspect-ratio: var(--ratio, .8);
+    /* Pas encore développée : le brun d'un Polaroid qui vient de sortir de l'appareil */
+    background: radial-gradient(120% 90% at 30% 25%, #4A3A30, #2A211C 70%); }
   .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* Effet Polaroid : la photo se « développe » quand elle se pose */
   .photo img { filter: brightness(.42) sepia(.7) saturate(.25) contrast(.75); transition: filter 2.6s cubic-bezier(.3,.1,.3,1) .35s; }
@@ -81,10 +94,16 @@
   .vision { width: 100%; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; place-items: center; padding: 64px 72px 16px; }
   @media (max-width: 600px) { .vision { padding: 64px 12px 16px; } }
   .vision img { max-width: 100%; max-height: 100%; min-height: 0; width: auto; height: auto; object-fit: contain; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
-  .vision p { color: #fff; font-size: 1.6rem; margin: 10px 0 0; text-align: center; }
-  .v-btn { position: fixed; z-index: 2; width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.95); color: var(--rouge); font: 600 1.4rem/1 system-ui, sans-serif; cursor: pointer; display: grid; place-items: center; }
+  /* La légende écrite sur une bande de papier, comme au dos de la photo */
+  .vision p { background: var(--papier); color: var(--encre); font-size: 1.6rem; line-height: 1.2; margin: 14px 0 0; padding: 4px 18px 6px; text-align: center; rotate: -1.5deg; box-shadow: 0 6px 18px rgba(0,0,0,.35); max-width: min(90vw, 40ch); }
+  .vision p:empty { display: none; }
+  .v-btn { position: fixed; z-index: 2; width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,253,248,.95); color: var(--rouge); cursor: pointer; display: grid; place-items: center; transition: transform .15s ease; }
+  .v-btn:hover { transform: scale(1.08); }
+  .v-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .v-compte { position: fixed; z-index: 2; top: 22px; left: 50%; translate: -50% 0; color: rgba(255,255,255,.85); font: 600 .9375rem "Instrument Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   .v-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   .v-fermer { top: 12px; right: 12px; }
+  .v-partager { top: 12px; left: 12px; }
   .v-prec { left: 12px; top: 50%; translate: 0 -50%; }
   .v-suiv { right: 12px; top: 50%; translate: 0 -50%; }
 
@@ -92,6 +111,7 @@
     h1 span { animation: none; }
     .photo { opacity: 1; transform: rotate(var(--r, -2deg)); transition: none; }
     .photo img { filter: none; transition: none; }
+    .v-btn { transition: none; }
   }
 </style>
 </head>
@@ -102,27 +122,31 @@
   <a class="retour d" href="./">Landry</a>
   <h1 class="d" aria-label="Galerie"><span aria-hidden="true">Galerie</span></h1>
   <p class="sous note">mes photos de Tahiti, scotchées une par une</p>
+  <p class="nombre" id="nombre" hidden></p>
 </header>
 
 <main>
+  <div class="une" id="une"></div>
   <div class="mur" id="mur" aria-live="polite"></div>
   <div class="vide note" id="vide" hidden>
     <span class="scotch"></span>
     <p>La galerie se remplit bientôt… reviens faire un tour ! 🌺</p>
-    <a href="bio.html">En attendant, mes liens</a>
+    <a href="/liens">En attendant, mes liens</a>
   </div>
 </main>
 
 <footer>
-  <p><a href="./">Accueil</a> · <a href="bio.html">Mes liens</a></p>
+  <p><a href="./">Accueil</a> · <a href="/liens">Mes liens</a></p>
   <p style="opacity:.8;font-size:.875rem">© <span id="annee">2026</span> Landry · Tahiti · <a href="mentions.html">Mentions légales</a></p>
 </footer>
 
 <dialog id="visionneuse" aria-label="Photo en grand">
   <div class="vision" id="vision"><img id="v-img" alt=""><p class="note" id="v-legende"></p></div>
-  <button class="v-btn v-fermer" id="v-fermer" aria-label="Fermer">✕</button>
-  <button class="v-btn v-prec" id="v-prec" aria-label="Photo précédente">‹</button>
-  <button class="v-btn v-suiv" id="v-suiv" aria-label="Photo suivante">›</button>
+  <p class="v-compte" id="v-compte" aria-live="polite"></p>
+  <button class="v-btn v-partager" id="v-partager" aria-label="Partager le lien de cette photo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></button>
+  <button class="v-btn v-fermer" id="v-fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  <button class="v-btn v-prec" id="v-prec" aria-label="Photo précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+  <button class="v-btn v-suiv" id="v-suiv" aria-label="Photo suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
 </dialog>
 
 <script src="menu.js"></script>
@@ -143,8 +167,33 @@
     const p = photos[courant];
     $('#v-img').src = p.url; $('#v-img').alt = p.legende || '';
     $('#v-legende').textContent = p.legende || '';
+    $('#v-compte').textContent = photos.length > 1 ? `${courant + 1} / ${photos.length}` : '';
     $('#v-prec').hidden = $('#v-suiv').hidden = photos.length < 2;
+    // Lien direct : l'adresse suit la photo affichée (landrypf.com/galerie#photo-abc12345)
+    history.replaceState(null, '', '#photo-' + p.id);
   };
+  const ouvrir = (i) => { montrer(i); if (!fen.open) fen.showModal(); };
+  // En fermant, l'adresse redevient celle de la galerie
+  fen.addEventListener('close', () => history.replaceState(null, '', location.pathname + location.search));
+  // Ouvre la photo demandée dans l'adresse, si elle existe encore
+  const depuisAdresse = () => {
+    const m = location.hash.match(/^#photo-([a-z0-9]+)$/i); if (!m) return;
+    const i = photos.findIndex(p => String(p.id) === m[1]);
+    if (i < 0) { history.replaceState(null, '', location.pathname + location.search); return; }
+    document.querySelector(`.photo button[data-i="${i}"]`)?.closest('.photo')?.scrollIntoView({ block: 'center' });
+    ouvrir(i);
+  };
+  addEventListener('hashchange', depuisAdresse);
+  // Partager : la feuille de partage du téléphone, sinon le lien est copié
+  $('#v-partager').addEventListener('click', async () => {
+    const p = photos[courant], url = location.origin + location.pathname + '#photo-' + p.id;
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: p.legende || 'Une photo de Tahiti', url }); return; }
+      await navigator.clipboard.writeText(url);
+      const c = $('#v-compte'), avant = c.textContent;
+      c.textContent = 'Lien copié ✓'; setTimeout(() => { if (c.textContent === 'Lien copié ✓') c.textContent = avant; }, 1600);
+    } catch {}
+  });
   $('#v-fermer').addEventListener('click', () => fen.close());
   $('#v-prec').addEventListener('click', () => montrer(courant - 1));
   $('#v-suiv').addEventListener('click', () => montrer(courant + 1));
@@ -161,15 +210,20 @@
   fetch('/api/galerie').then(r => r.ok ? r.json() : Promise.reject()).then(d => {
     photos = d.photos || [];
     if (!photos.length) { $('#vide').hidden = false; return; }
-    $('#mur').innerHTML = photos.map((p, i) => {
-      const r = ((i * 37) % 9) - 4, r0 = r * 3 - 6, rs = ((i * 53) % 11) - 5;
+    const fiche = (p, i) => {
+      // La photo à la une reste presque droite ; les autres sont scotchées de travers
+      const r = i === 0 ? -1 : ((i * 37) % 9) - 4, r0 = r * 3 - 6, rs = ((i * 53) % 11) - 5;
       return `<figure class="photo" style="--r:${r}deg;--r0:${r0}deg;--rs:${rs}deg">
         <span class="scotch"></span>
-        <span class="cadre" style="--ratio:${CADRE.ratio(p.cadre)}"><img src="${p.url}" alt="${echappe(p.legende)}" loading="lazy" decoding="async" data-i="${i}"></span>
+        <span class="cadre" style="--ratio:${CADRE.ratio(p.cadre)}"><img src="${p.url}" alt="${echappe(p.legende)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async" data-i="${i}"></span>
         <figcaption class="note">${echappe(p.legende)}</figcaption>
         <button data-i="${i}" aria-label="Agrandir ${echappe(p.legende || 'la photo')}"></button>
       </figure>`;
-    }).join('');
+    };
+    // La première photo (dans l'ordre choisi dans l'admin) passe à la une, en grand
+    $('#une').innerHTML = fiche(photos[0], 0);
+    $('#mur').innerHTML = photos.slice(1).map((p, i) => fiche(p, i + 1)).join('');
+    const nb = $('#nombre'); nb.textContent = `${photos.length} photo${photos.length > 1 ? 's' : ''}`; nb.hidden = false;
     document.querySelectorAll('.photo').forEach(f => poser.observe(f));
     document.querySelectorAll('.cadre img').forEach(img => {
       const p = photos[+img.dataset.i];
@@ -178,7 +232,8 @@
       const forme = () => { if (!p.cadre || !CADRE.FORMATS[p.cadre.a]) img.parentNode.style.setProperty('--ratio', CADRE.ratio(p.cadre, img.naturalWidth, img.naturalHeight)); };
       if (img.complete && img.naturalWidth) forme(); else img.addEventListener('load', forme, { once: true });
     });
-    $('#mur').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { montrer(+b.dataset.i); fen.showModal(); } });
+    $('main').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) ouvrir(+b.dataset.i); });
+    depuisAdresse();
   }).catch(() => { $('#vide').hidden = false; });
 
   try { navigator.sendBeacon('/api/vue', new Blob([JSON.stringify({ page: 'galerie' })], { type: 'application/json' })); } catch {}
