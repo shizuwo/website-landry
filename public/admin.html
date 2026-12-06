@@ -56,13 +56,13 @@
   .btn-loupe { display: none !important; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; background: #F0EBE4; color: var(--encre); font-size: 1.15rem; border-radius: 10px; margin-left: auto; }
 
   /* Onglets du haut (ordinateur) */
-  nav.onglets { display: flex; gap: 2px; overflow-x: auto; max-width: var(--largeur, 760px); margin: 0 auto; scrollbar-width: none; }
+  nav.onglets { display: flex; flex-wrap: wrap; column-gap: 2px; max-width: var(--largeur, 760px); margin: 0 auto; }
   nav.onglets::-webkit-scrollbar { display: none; }
   nav.onglets a, .barre-bas a { color: #6A6058; text-decoration: none; font-weight: 600; }
   nav.onglets a:hover { color: var(--encre); }
-  nav.onglets a { flex: none; font-size: .95rem; padding: 10px 12px; margin-bottom: -1px; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav.onglets a { flex: none; font-size: .92rem; padding: 10px 8px; margin-bottom: -1px; border-bottom: 3px solid transparent; white-space: nowrap; }
   nav.onglets a.actif { color: var(--rouge); border-bottom-color: var(--rouge); }
-  nav.onglets a:first-child { margin-left: -12px; }
+  nav.onglets a:first-child { margin-left: -8px; }
   .pastille { display: inline-block; min-width: 1.3em; padding: 0 .35em; margin-left: .3em; border-radius: 999px; background: var(--rouge); color: #fff; font-size: .72rem; text-align: center; line-height: 1.5; }
 
   /* Barre du bas (téléphone) */
@@ -88,8 +88,10 @@
   .colonnes { display: grid; gap: 24px; }
   main { max-width: 760px; width: 100%; margin: 0 auto; }
   @media (min-width: 1100px) { body.avec-apercu { --largeur: 1180px; } body.avec-apercu .colonnes { grid-template-columns: minmax(0, 1fr) 360px; } body.avec-apercu main { margin: 0; } }
-  .sous-onglets { position: sticky; top: var(--haut-entete, 104px); z-index: 20; display: flex; gap: 6px; overflow-x: auto; padding: 12px 0 10px; background: var(--fond); scrollbar-width: none; }
+  .sous-onglets { position: sticky; top: var(--haut-entete, 104px); z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 10px; background: var(--fond); scrollbar-width: none; }
   .sous-onglets::-webkit-scrollbar { display: none; }
+  /* Au doigt on fait glisser la rangée ; à la souris elle passe à la ligne pour que tout reste cliquable */
+  @media (max-width: 720px) { .sous-onglets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
   .sous-onglets button { flex: none; min-height: 38px; padding: .3rem .95rem; border-radius: 999px; background: #EAE4DB; color: var(--encre); font-size: .9rem; }
   .sous-onglets button.actif { background: var(--encre); color: #fff; }
   section { padding-top: 6px; scroll-margin-top: calc(var(--haut-entete, 104px) + 60px); }
@@ -705,8 +707,8 @@
 
     <section data-onglet="reglages" data-nom="Menu" id="s-menu">
       <h2>Menu du site</h2>
-      <p class="aide">L'ordre des pages dans le menu déroulant, et celles qu'on y voit. Une page cachée reste accessible par son adresse.</p>
-      <div id="menu-pages" class="boite"></div>
+      <p class="aide">Glisse avec ⠿ pour changer l'ordre, et coupe l'interrupteur pour cacher une page du menu déroulant. Une page cachée reste accessible par son adresse.</p>
+      <div id="menu-pages" class="liste" data-tri="menu"></div>
       <p class="erreur" id="err-menu" role="alert"></p>
     </section>
 
@@ -914,11 +916,11 @@
   const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ONGLETS = [
     { id: 'tableau', nom: 'Tableau de bord', court: 'Accueil', i: ic('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/>') },
-    { id: 'bio', nom: 'Page bio', court: 'Bio', i: ic('<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12M12 22c4.2 0 7-1.67 7-4.5-2.8 0-7 1.5-7 4.5ZM12 22c-4.2 0-7-1.67-7-4.5 2.8 0 7 1.5 7 4.5Z"/>') },
+    { id: 'bio', nom: 'Page bio', haut: 'Bio', court: 'Bio', i: ic('<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12M12 22c4.2 0 7-1.67 7-4.5-2.8 0-7 1.5-7 4.5ZM12 22c-4.2 0-7-1.67-7-4.5 2.8 0 7 1.5 7 4.5Z"/>') },
     { id: 'accueil', nom: "Page d'accueil", court: 'Site', i: ic('<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/>') },
     { id: 'fichiers', nom: 'Fichiers', court: 'Fichiers', i: ic('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>') },
     { id: 'messages', nom: 'Messages', court: 'Messages', i: ic('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>') },
-    { id: 'plongee', nom: 'Plongée et jeu', court: 'Plongée', i: ic('<path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><circle cx="17" cy="5" r="2"/>') },
+    { id: 'plongee', nom: 'Plongée et jeu', haut: 'Plongée', court: 'Plongée', i: ic('<path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><circle cx="17" cy="5" r="2"/>') },
     { id: 'outils', nom: 'Outils', court: 'Outils', i: ic('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>') },
     { id: 'reglages', nom: 'Réglages', court: 'Réglages', i: ic('<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>') },
     { id: 'tout', nom: 'Tout', court: 'Tout', i: ic('<path d="M4 6h16M4 12h16M4 18h16"/>') }
@@ -929,7 +931,7 @@
     s.insertAdjacentHTML('afterbegin', `<div class="titre-tout">${o.nom} › ${s.dataset.nom}</div>`);
   });
   const pastilleHTML = (id) => `<span class="pastille" data-pastille="${id}" hidden></span>`;
-  $('#onglets').innerHTML = ONGLETS.map(o => `<a href="#${o.id}" data-onglet="${o.id}">${o.nom}${pastilleHTML(o.id)}</a>`).join('');
+  $('#onglets').innerHTML = ONGLETS.map(o => `<a href="#${o.id}" data-onglet="${o.id}"${o.haut ? ` title="${o.nom}"` : ''}>${o.haut || o.nom}${pastilleHTML(o.id)}</a>`).join('');
   $('#barre-bas').innerHTML = ONGLETS.slice(0, 5).map(o => `<a href="#${o.id}" data-onglet="${o.id}"><span class="i" aria-hidden="true">${o.i}</span>${o.court}${pastilleHTML(o.id)}</a>`).join('')
     + `<button type="button" id="btn-plus" aria-expanded="false"><span class="i" aria-hidden="true">${ic('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</span>Plus</button>`;
   $('#feuille-plus').innerHTML = ONGLETS.slice(5).map(o => `<a href="#${o.id}">${o.i}${o.nom}</a>`).join('');
@@ -1029,9 +1031,14 @@
     const suivre = (ev) => {
       item.style.transform = `translateY(${ev.clientY - base}px)`;
       const milieu = ev.clientY;
-      const avant = item.previousElementSibling, apres = item.nextElementSibling;
-      if (avant && milieu < avant.getBoundingClientRect().top + avant.offsetHeight / 2) { liste.insertBefore(item, avant); base -= avant.offsetHeight + 8; item.style.transform = `translateY(${ev.clientY - base}px)`; }
-      else if (apres && milieu > apres.getBoundingClientRect().top + apres.offsetHeight / 2) { liste.insertBefore(apres, item); base += apres.offsetHeight + 8; item.style.transform = `translateY(${ev.clientY - base}px)`; }
+      // On passe autant de voisins qu'il faut (un geste rapide peut en sauter plusieurs d'un coup)
+      for (let n = 0; n < 200; n++) {
+        const avant = item.previousElementSibling, apres = item.nextElementSibling;
+        if (avant && milieu < avant.getBoundingClientRect().top + avant.offsetHeight / 2) { liste.insertBefore(item, avant); base -= avant.offsetHeight + 8; }
+        else if (apres && milieu > apres.getBoundingClientRect().top + apres.offsetHeight / 2) { liste.insertBefore(apres, item); base += apres.offsetHeight + 8; }
+        else break;
+        item.style.transform = `translateY(${ev.clientY - base}px)`;
+      }
     };
     addEventListener('pointermove', suivre); addEventListener('pointerup', lacher); addEventListener('pointercancel', lacher);
   });
@@ -2059,29 +2066,24 @@
   const AIDE_MENU = { jeu: 'Aussi accessible depuis la page Plongée', album: 'Protégé par mot de passe' };
   // Tant que le site en ligne n'a pas la mise à jour, il n'envoie pas de menu : on part de l'ordre par défaut
   let menuLocal = Object.keys(NOMS_MENU).map(cle => ({ cle, visible: true }));
+  let menuAffiche = [];
+  const enregistrerMenu = (liste) => { menuLocal = liste; return action({ action: 'menu', liste }, $('#err-menu')); };
   const afficherMenu = () => {
     const zone = $('#menu-pages');
-    const liste = (D.menu?.length ? D.menu : menuLocal).map(m => ({ ...m }));
-    const enregistrer = () => { menuLocal = liste; return action({ action: 'menu', liste }, $('#err-menu')); };
-    zone.innerHTML = '';
-    liste.forEach((m, i) => {
-      const l = document.createElement('div'); l.className = 'interrupteur';
-      l.innerHTML = `<span style="display:flex;align-items:center;gap:6px">
-          <button type="button" class="gris" data-sens="-1" aria-label="Monter ${NOMS_MENU[m.cle]}" ${i === 0 ? 'disabled' : ''} style="padding:4px 10px">↑</button>
-          <button type="button" class="gris" data-sens="1" aria-label="Descendre ${NOMS_MENU[m.cle]}" ${i === liste.length - 1 ? 'disabled' : ''} style="padding:4px 10px">↓</button>
-          <span>${NOMS_MENU[m.cle]}${AIDE_MENU[m.cle] ? `<small>${AIDE_MENU[m.cle]}</small>` : ''}</span></span>
-        <label class="bascule" title="Afficher dans le menu"><input type="checkbox" ${m.visible ? 'checked' : ''} aria-label="Afficher ${NOMS_MENU[m.cle]} dans le menu"><span></span></label>`;
-      l.querySelectorAll('[data-sens]').forEach(b => b.addEventListener('click', () => {
-        const j = i + +b.dataset.sens; [liste[i], liste[j]] = [liste[j], liste[i]]; enregistrer();
-      }));
-      l.querySelector('input').addEventListener('change', (e) => {
-        m.visible = e.target.checked;
-        if (!liste.some(x => x.visible)) { e.target.checked = m.visible = true; $('#err-menu').textContent = 'Garde au moins une page dans le menu.'; return; }
-        enregistrer();
-      });
-      zone.appendChild(l);
-    });
+    menuAffiche = (D.menu?.length ? D.menu : menuLocal).map(m => ({ ...m }));
+    zone.innerHTML = menuAffiche.map(m => `<div class="carte${m.visible ? '' : ' eteint'}" data-id="${m.cle}">${poignee}
+        <div class="corps"><div class="titre">${NOMS_MENU[m.cle]}${m.visible ? '' : ' (caché)'}</div>${AIDE_MENU[m.cle] ? `<small>${AIDE_MENU[m.cle]}</small>` : ''}</div>
+        <label class="bascule" title="Afficher dans le menu"><input type="checkbox" data-cle="${m.cle}" ${m.visible ? 'checked' : ''} aria-label="Afficher ${NOMS_MENU[m.cle]} dans le menu"><span></span></label>
+      </div>`).join('');
   };
+  $('#menu-pages').addEventListener('change', (e) => {
+    const m = menuAffiche.find(x => x.cle === e.target.dataset.cle); if (!m) return;
+    m.visible = e.target.checked;
+    if (!menuAffiche.some(x => x.visible)) { e.target.checked = m.visible = true; $('#err-menu').textContent = 'Garde au moins une page dans le menu.'; return; }
+    e.target.closest('.carte').classList.toggle('eteint', !m.visible);
+    enregistrerMenu(menuAffiche).then(ok => ok && toast(m.visible ? `${NOMS_MENU[m.cle]} affiché dans le menu` : `${NOMS_MENU[m.cle]} caché du menu`));
+  });
+  quandOrdre.menu = (cles) => enregistrerMenu(cles.map(k => menuAffiche.find(x => x.cle === k))).then(ok => ok && toast('Ordre enregistré'));
 
   /* =====================================================================
      Chargement des données
