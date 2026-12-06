@@ -37,24 +37,25 @@
     --lagon: #2EC4C6; --mape: #0D4D3A; --soleil: #FFC93C; --rouge: #B3212E;
     --papier: #FFFDF8; --encre: #14261F;
     --menu-fond: #FFFDF8; --menu-texte: #B3212E;
+    --sortie: cubic-bezier(.16, 1, .3, 1);
+    /* « Tahiti » sous le ciel : même famille de couleurs que le ciel du moment (jour par défaut) */
+    --tahiti-fond: #0B4F57; --tahiti-mot: #7FDCDC; --tahiti-gras: #FFE07A;
   }
+  html[data-moment="lever"] { --tahiti-fond: #5A2233; --tahiti-mot: #F2A38E; --tahiti-gras: #FCE1C8; }
+  html[data-moment="coucher"] { --tahiti-fond: #4A1630; --tahiti-mot: #FFC24A; --tahiti-gras: #FFC24A; }
+  html[data-moment="nuit"] { --tahiti-fond: #141F45; --tahiti-mot: #EAF3FF; --tahiti-gras: #FFE07A; }
   * { box-sizing: border-box; }
   html { overflow-x: clip; }
   body {
-    margin: 0; background: var(--mape); color: var(--encre);
+    margin: 0; background: var(--tahiti-fond); color: var(--encre);
     font: 400 17px/1.55 "Instrument Sans", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased; overflow-x: clip;
   }
   .d { font-family: "Anybody", "Arial Narrow", Impact, sans-serif; font-weight: 900; font-variation-settings: "wdth" 72; text-transform: uppercase; letter-spacing: -.01em; }
   .note { font-family: "Caveat", "Comic Sans MS", cursive; font-weight: 600; }
   a:focus-visible, button:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
-
-  /* Papier froissé par-dessus tout */
-  .papier {
-    position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: .5; mix-blend-mode: soft-light;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.009' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='2.4'%3E%3CfeDistantLight azimuth='50' elevation='58'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-    background-size: 600px 600px;
-  }
+  ::selection { background: var(--soleil); color: var(--mape); }
+  html { scrollbar-color: var(--soleil) var(--mape); }
 
   /* Bout de scotch */
   .scotch {
@@ -64,51 +65,75 @@
   }
 
   /* Progression : un petit va'a qui descend */
-  .progression { position: fixed; right: 8px; top: 18vh; bottom: 18vh; width: 20px; z-index: 50; pointer-events: none; }
+  .progression { position: fixed; right: 8px; top: 18vh; bottom: 18vh; width: 20px; z-index: 50; pointer-events: none; transition: opacity .3s; }
+  .menu-ouvert .progression { opacity: 0; }   /* le va'a s'efface quand le menu se déroule à côté */
   .progression::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px dashed rgba(255,255,255,.55); }
   .progression svg { position: absolute; left: -2px; width: 24px; height: 24px; top: calc(var(--prog, 0) * 100% - 12px); filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 
   /* ================= 1. HERO ================= */
+  /* Le ciel suit l'heure réelle à Tahiti : lever, jour, coucher ou nuit (repris du proto « Une journée à Tahiti ») */
   .s-hero {
     position: relative; z-index: 3; height: 100svh; min-height: 560px; overflow: hidden;
-    background: var(--lagon); color: var(--mape);
+    background: linear-gradient(var(--ciel-haut), var(--ciel-bas)); color: var(--ciel-encre);
     display: grid; place-items: center;
     border-radius: 0 0 50% 50% / 0 0 var(--courbe, 9vw) var(--courbe, 9vw);
+    --ciel-haut: #2EC4C6; --ciel-bas: #7FDCDC; --ciel-encre: #0D4D3A; --astre: #FFE07A;
   }
-  .logo { position: absolute; top: 18px; left: max(16px, 3vw); z-index: 3; color: var(--mape); text-decoration: none; font-size: 1.5rem; }
-  .mes-liens { position: absolute; top: 20px; left: calc(max(16px, 3vw) + 6.4rem); z-index: 3; padding: .3rem .85rem; border-radius: 999px; background: var(--papier); color: var(--mape); font-weight: 600; font-size: .9375rem; text-decoration: none; box-shadow: 0 3px 0 rgba(0,0,0,.15); }
-  .hero-titre { margin: 0; text-align: center; max-width: 100vw; font-size: clamp(5.5rem, 27vw, 17rem); line-height: .8; }
+  .s-hero[data-moment="lever"] { --ciel-haut: #F2A38E; --ciel-bas: #FCE1C8; --ciel-encre: #5A2233; --astre: #FFF1B8; }
+  .s-hero[data-moment="coucher"] { --ciel-haut: #E5673F; --ciel-bas: #FFC24A; --ciel-encre: #4A1630; --astre: #FFF1B8; }
+  .s-hero[data-moment="nuit"] { --ciel-haut: #0B1838; --ciel-bas: #24305E; --ciel-encre: #FFFDF8; --astre: #EAF3FF; }
+  .logo { position: absolute; top: 18px; left: max(16px, 3vw); z-index: 3; color: inherit; text-decoration: none; font-size: 1.5rem; }
+  .mes-liens { position: absolute; top: 20px; left: calc(max(16px, 3vw) + 6.4rem); z-index: 3; padding: .3rem .85rem; border-radius: 999px; background: var(--papier); color: var(--mape); font-weight: 600; font-size: .9375rem; text-decoration: none; box-shadow: 0 3px 8px rgba(0,0,0,.15); }
+
+  /* L'arc du soleil (ou de la lune) : sa position suit l'heure réelle à Tahiti */
+  .arc { position: absolute; inset: 0; pointer-events: none; }
+  .arc svg { position: absolute; left: 6vw; right: 6vw; top: 16%; width: 88vw; height: 64%; overflow: visible; }
+  .arc path { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; opacity: .35; vector-effect: non-scaling-stroke; }
+  .astre-vivant { position: absolute; width: clamp(64px, 9vw, 120px); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%;
+    background: var(--astre); box-shadow: 0 12px 40px rgba(0,0,0,.12); left: var(--ax, 50%); top: var(--ay, 30%); opacity: 0; transition: opacity 1.2s var(--sortie); }
+  .astre-vivant.la { opacity: 1; }
+  .s-hero[data-moment="nuit"] .astre-vivant { box-shadow: inset -14px -6px 0 rgba(11,24,56,.18), 0 0 0 1px rgba(255,255,255,.08); }
+  .hero-etoiles { position: absolute; inset: 0; opacity: 0; transition: opacity 1s; }
+  .s-hero[data-moment="nuit"] .hero-etoiles { opacity: 1; }
+  .hero-etoiles i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; }
+
+  /* Sur téléphone, le titre remplit l'écran (ajuster() le réduit s'il dépasse) */
+  .hero-titre { position: relative; z-index: 2; margin: 0; text-align: center; max-width: 100vw; font-size: clamp(5.5rem, 34vw, 17rem); line-height: .8; }
   .hero-titre .ligne { display: block; white-space: nowrap; }
   .l { display: inline-block; will-change: transform; }
   .l > span { display: inline-block; animation: chute .95s cubic-bezier(.2,1.35,.4,1) both; }
   @keyframes chute { from { transform: translateY(-110vh) rotate(-25deg); } }
-  .descends { position: absolute; left: 7%; bottom: 13%; z-index: 2; color: var(--mape); font-size: clamp(1.4rem, 3.4vw, 2rem); display: flex; align-items: flex-end; gap: .3rem; rotate: -6deg; }
-  .descends svg { width: 44px; height: 64px; animation: bob 1.6s ease-in-out infinite; }
-  @keyframes bob { 50% { transform: translateY(8px); } }
 
-  /* ================= 2. BANDEAU ================= */
-  .s-bande { position: relative; z-index: 4; height: clamp(170px, 22vw, 280px); margin: -9vw 0 -7vw; pointer-events: none; }
-  .s-bande > svg { width: 100%; height: 100%; overflow: visible; }
-  /* Sur téléphone, pas de bande rouge */
-  @media (max-width: 699px) { .s-bande { display: none; } }
+  /* En bas du ciel : « descends doucement » et l'heure, la météo et la houle à Tahiti */
+  .hero-bas { position: absolute; left: max(16px, 6vw); right: max(16px, 6vw); bottom: calc(3vh + 6vw); z-index: 3;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .descends { margin: 0; font-size: clamp(1.4rem, 3.4vw, 2rem); display: flex; align-items: flex-end; gap: .3rem; rotate: -5deg; }
+  .descends svg { width: 40px; height: 58px; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(8px); } }
+  .direct { margin: 0; display: flex; align-items: center; gap: .85rem; padding: .5rem 1rem; border-radius: 999px;
+    background: color-mix(in srgb, var(--papier) 82%, transparent); color: var(--mape); font-size: .9375rem; font-variant-numeric: tabular-nums;
+    box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+  .direct b { font-weight: 600; }
+  .direct > span, .direct .info { white-space: nowrap; }
+  .direct > span:first-child { font-weight: 600; }
+  .direct .infos { display: contents; }
+  .direct .info { display: inline-flex; align-items: center; gap: .3rem; }
+  .direct svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (max-width: 600px) {
+    .hero-bas { flex-direction: column-reverse; align-items: flex-start; gap: 10px; bottom: calc(env(safe-area-inset-bottom) + 13vh); }
+    .direct { font-size: .875rem; }
+  }
+
 
   /* ================= Scènes épinglées ================= */
   .pin { position: relative; }
-
-  /* Papier déchiré entre deux sections : un bord blanc fibreux, puis la couleur de la section */
-  .s-tour::before, .s-tour::after, .s-soir::before, .s-soir::after {
-    content: ""; position: absolute; left: 0; right: 0; z-index: 6; pointer-events: none;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' preserveAspectRatio='none'%3E%3Cpath d='M0 24V14L7 9 13 15 21 6 28 12 35 4 44 13 51 8 58 16 66 5 74 11 82 3 89 12 97 7 104 15 112 6 120 13 127 4 135 10 143 5 151 14 160 8V24Z'/%3E%3C/svg%3E") 0 0 / 260px 100% repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' preserveAspectRatio='none'%3E%3Cpath d='M0 24V14L7 9 13 15 21 6 28 12 35 4 44 13 51 8 58 16 66 5 74 11 82 3 89 12 97 7 104 15 112 6 120 13 127 4 135 10 143 5 151 14 160 8V24Z'/%3E%3C/svg%3E") 0 0 / 260px 100% repeat-x; }
-  .s-tour::before, .s-soir::before { top: -40px; height: 42px; background: var(--papier); }
-  .s-tour::after, .s-soir::after { top: -31px; height: 33px; -webkit-mask-position: 71px 0; mask-position: 71px 0; }
-  .s-tour::after { background: var(--soleil); }
-  .s-soir::after { background: #7FD6E8; }
 
   /* Les grands titres « en gelée » : écrasés quand on scrolle vite, puis ils rebondissent */
   .souris .hero-titre, .souris .ile-mot, .souris .tour-titre, .souris .fin-mot { scale: calc(1 + var(--gelee, 0)) calc(1 - var(--gelee, 0)); transition: scale .6s cubic-bezier(.3,1.9,.45,1); }
 
   /* Carte qui se décolle d'un coin au survol */
-  .postale, .carte { --sous: var(--mape); }
+  .postale, .carte { --sous: var(--tahiti-fond); }
   .carte { --sous: var(--soleil); }
   .postale::after, .carte::after { content: ""; position: absolute; right: 0; bottom: 0; width: 0; height: 0; z-index: 3; pointer-events: none;
     background: linear-gradient(to top left, var(--sous) 49%, rgba(0,0,0,.18) 50%, #E8E0CC 53%, #FBF7EC 78%);
@@ -125,8 +150,8 @@
 
   /* ================= 3. MON ÎLE ================= */
   .s-ile { height: 330vh; }
-  .s-ile .scene { background: var(--mape); }
-  .ile-mot { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--soleil); font-size: clamp(5rem, 25vw, 19rem); line-height: 1; white-space: nowrap; }
+  .s-ile .scene { background: var(--tahiti-fond); }
+  .ile-mot { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--tahiti-mot); font-size: clamp(5rem, 25vw, 19rem); line-height: 1; white-space: nowrap; }
   .ile-mot .l { will-change: transform, opacity; }
   .postale {
     position: absolute; z-index: 2; width: clamp(140px, 24vw, 290px);
@@ -144,7 +169,7 @@
   .p2 { right: 6%; top: 7%; }
   .p3 { right: 9%; bottom: 7%; }
   .ile-texte { position: absolute; left: 6%; bottom: 8%; z-index: 3; max-width: min(32ch, 52vw); margin: 0; color: var(--papier); font-size: clamp(.95rem, 1.6vw, 1.15rem); opacity: 0; }
-  .ile-texte b { color: var(--soleil); }
+  .ile-texte b { color: var(--tahiti-gras); }
 
   /* ================= 4. MON TAHITI (horizontal) ================= */
   .s-tour { height: 520vh; }
@@ -215,6 +240,7 @@
     box-shadow: 0 4px 0 rgba(0,0,0,.25); transition: transform .12s;
   }
   .pilule:hover { transform: translateY(-2px); }
+  .pilule:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
   .pilule svg { width: 1.3rem; height: 1.3rem; fill: currentColor; }
 
   /* ================= 6. MAURUURU ================= */
@@ -229,6 +255,11 @@
   .fin-texte { margin: 0 auto 2rem; max-width: 34ch; font-size: 1.1rem; }
   .fin-liens { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 3rem; }
   .fin-bas { font-size: .875rem; opacity: .85; }
+  /* Retour en haut : le pendant de « descends doucement » */
+  .remonter { display: flex; width: max-content; align-items: flex-start; gap: .3rem; margin: -1rem auto 2.5rem; padding: .4rem .8rem; border: 0; background: none;
+    color: inherit; font-size: clamp(1.4rem, 3vw, 1.8rem); cursor: pointer; rotate: -4deg; }
+  .remonter svg { width: 32px; height: 46px; transition: transform .25s var(--sortie); }
+  .remonter:hover svg, .remonter:focus-visible svg { transform: translateY(-6px); }
   .fin-tiare { width: clamp(70px, 10vw, 110px); margin: 0 auto 1.5rem; animation: tourne 30s linear infinite; }
   @keyframes tourne { to { rotate: 360deg; } }
 
@@ -243,16 +274,6 @@
   .photo-perso { display: block; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 2px; }
   .photo-perso img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .carte .photo-perso { border-radius: 14px; }
-
-  /* Écran de chargement : le tifaifai se coud */
-  #chargement { position: fixed; inset: 0; z-index: 200; background: var(--rouge); display: grid; place-items: center;
-    transition: transform .9s cubic-bezier(.7,0,.2,1); border-radius: 0 0 50% 50% / 0 0 0 0; }
-  #chargement.part { transform: translateY(-110%); border-radius: 0 0 50% 50% / 0 0 12vw 12vw; }
-  #chargement svg { width: min(240px, 56vw); }
-  #chargement .f { transform-origin: 200px 200px; transform-box: view-box; animation: ch-pose .45s cubic-bezier(.2,1.3,.4,1) both; }
-  #chargement .c { transform-origin: 200px 200px; transform-box: view-box; animation: ch-pose .45s cubic-bezier(.2,1.3,.4,1) 1s both; }
-  @keyframes ch-pose { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
-  .attente .l > span, .attente .descends svg { animation-play-state: paused; }
 
   /* Traînée de pétales derrière le curseur */
   .petale-curseur { position: fixed; z-index: 150; width: 12px; height: 12px; pointer-events: none; animation: petale-tombe .9s ease-out forwards; }
@@ -269,7 +290,6 @@
 </style>
 </head>
 <body>
-<div class="papier" aria-hidden="true"></div>
 
 <div class="progression" aria-hidden="true">
   <svg viewBox="0 0 24 24"><path d="M3 13h18l-2.5 4h-13Z" fill="#B3212E"/><path d="M4 9h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M8 9v4M16 9v4" stroke="#fff" stroke-width="1.6"/></svg>
@@ -352,44 +372,28 @@
   </defs>
 </svg>
 
-<div id="chargement" aria-hidden="true" hidden>
-  <svg viewBox="0 0 400 400">
-    <g fill="#fff">
-      <use class="f" href="#feuille" style="animation-delay:.05s"/>
-      <g transform="rotate(45 200 200)"><use class="f" href="#feuille" style="animation-delay:.15s"/></g>
-      <g transform="rotate(90 200 200)"><use class="f" href="#feuille" style="animation-delay:.25s"/></g>
-      <g transform="rotate(135 200 200)"><use class="f" href="#feuille" style="animation-delay:.35s"/></g>
-      <g transform="rotate(180 200 200)"><use class="f" href="#feuille" style="animation-delay:.45s"/></g>
-      <g transform="rotate(225 200 200)"><use class="f" href="#feuille" style="animation-delay:.55s"/></g>
-      <g transform="rotate(270 200 200)"><use class="f" href="#feuille" style="animation-delay:.65s"/></g>
-      <g transform="rotate(315 200 200)"><use class="f" href="#feuille" style="animation-delay:.75s"/></g>
-    </g>
-    <g class="c"><circle cx="200" cy="200" r="58" fill="#B3212E"/><g transform="translate(200 200) scale(.95) translate(-200 -200)"><use href="#tiare-blanche"/></g></g>
-  </svg>
-</div>
-
 <!-- ================= 1. HERO ================= -->
-<header class="s-hero" id="hero">
+<header class="s-hero" id="hero" data-moment="jour">
+  <div class="hero-etoiles" id="hero-etoiles" aria-hidden="true"></div>
+  <div class="arc" aria-hidden="true">
+    <svg viewBox="0 0 1000 400" preserveAspectRatio="none"><path d="M0 400 Q500 -260 1000 400"/></svg>
+    <span class="astre-vivant" id="astre-vivant"></span>
+  </div>
   <a class="logo d" href="./">Landry</a>
-  <a class="mes-liens" href="bio.html">Mes liens</a>
+  <a class="mes-liens" href="/liens">Mes liens</a>
   <h1 class="hero-titre d" id="hero-titre" aria-label="Ia ora na !">
     <span class="ligne" aria-hidden="true" data-txt="hero1">Ia ora</span>
     <span class="ligne" aria-hidden="true" data-txt="hero2">na !</span>
   </h1>
-  <p class="descends note">
-    <span data-txt="descends">descends doucement</span>
-    <svg viewBox="0 0 44 64" aria-hidden="true"><path d="M8 4 C30 14 4 30 22 44 L22 58 M14 50 L22 60 L30 50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </p>
+  <div class="hero-bas">
+    <p class="descends note">
+      <span data-txt="descends">descends doucement</span>
+      <svg viewBox="0 0 44 64" aria-hidden="true"><path d="M8 4 C30 14 4 30 22 44 L22 58 M14 50 L22 60 L30 50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </p>
+    <!-- Icônes Lucide (licence ISC), trouvées sur 21st.dev/community/icons -->
+    <p class="direct" id="direct"><span>À Tahiti</span><span class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><b id="direct-heure">--</b></span><span id="direct-meteo" class="infos"></span></p>
+  </div>
 </header>
-
-<!-- ================= 2. BANDEAU ================= -->
-<div class="s-bande" aria-hidden="true">
-  <svg viewBox="0 0 1600 260" preserveAspectRatio="none">
-    <path id="vague-bande" d="M-200 170 C150 40 450 250 800 140 S1450 40 1800 160" fill="none" stroke="#B3212E" stroke-width="104"/>
-    <text class="d" font-size="64" fill="#FFFDF8" dy="22"><textPath id="texte-bande" href="#vague-bande" startOffset="0"></textPath></text>
-  </svg>
-  <span id="phrase-bande" hidden data-txt="bande">Entre le lagon et la montagne ✿ Ia ora na ✿ Mauruuru</span>
-</div>
 
 <main>
   <!-- ================= 3. MON ÎLE ================= -->
@@ -459,7 +463,7 @@
       </div>
       <div class="soir-boutons" id="soir-boutons">
         <a class="pilule" href="https://landrypf.com/insta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4ZM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM21.9 7c-.1-1.6-.4-3-1.6-4.2S17.6 1.2 16 1.1C14.3 1 9.7 1 8 1.1 6.4 1.2 5 1.5 3.8 2.7S2.2 5.4 2.1 7C2 8.7 2 13.3 2.1 15c.1 1.6.4 3 1.6 4.2s2.6 1.5 4.2 1.6c1.7.1 6.3.1 8 0 1.6-.1 3-.4 4.2-1.6s1.5-2.6 1.6-4.2c.1-1.7.1-6.3.2-8Zm-2.2 10a3.3 3.3 0 0 1-1.8 1.8c-1.3.5-4.3.4-5.9.4s-4.6.1-5.9-.4A3.3 3.3 0 0 1 4.3 17c-.5-1.3-.4-4.3-.4-5.9s-.1-4.6.4-5.9A3.3 3.3 0 0 1 6.1 3.4C7.4 2.9 10.4 3 12 3s4.6-.1 5.9.4a3.3 3.3 0 0 1 1.8 1.8c.5 1.3.4 4.3.4 5.9s.1 4.6-.4 5.9Z"/></svg>Me suivre sur Instagram</a>
-        <a class="pilule" href="bio.html">Tous mes liens</a>
+        <a class="pilule" href="/liens">Tous mes liens</a>
       </div>
     </div>
   </section>
@@ -473,9 +477,13 @@
     <h2 class="fin-mot d" id="fin-mot" data-txt="fin_titre">Mauruuru</h2>
     <p class="fin-texte" data-txt="fin_texte">Merci d'avoir fait la balade jusqu'au bout. Reviens quand tu veux, le lagon ne bouge pas.</p>
     <div class="fin-liens">
-      <a class="pilule" href="bio.html">Mes liens</a>
+      <a class="pilule" href="/liens">Mes liens</a>
       <a class="pilule" href="https://landrypf.com/insta">Instagram</a>
     </div>
+    <button class="remonter note" id="remonter" type="button">
+      <svg viewBox="0 0 44 64" aria-hidden="true"><path d="M8 60 C30 50 4 34 22 20 L22 6 M14 14 L22 4 L30 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>remonter vers le ciel</span>
+    </button>
     <p class="fin-bas">© <span id="annee">2026</span> Landry · Tahiti · <a href="mentions.html" style="color:inherit">Mentions légales</a></p>
   </div>
 </footer>
@@ -496,6 +504,72 @@
   // Graine aléatoire fixe pour que la mise en page soit toujours la même
   let graine = 7;
   const alea = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+
+  /* ---------- Tahiti en ce moment : heure, lever et coucher du soleil (Papeete) ---------- */
+  const soleilPapeete = (date = new Date()) => {
+    const rad = Math.PI / 180, lat = -17.535, lon = -149.57;
+    const j = Math.floor((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - Date.UTC(date.getUTCFullYear(), 0, 0)) / 864e5);
+    const g = 2 * Math.PI / 365 * (j - 1);
+    const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl)) - Math.tan(lat * rad) * Math.tan(decl)) / rad;
+    const midi = 720 - 4 * lon - eqt;
+    const local = (mn) => ((mn - 600) % 1440 + 1440) % 1440;
+    return { lever: local(midi - 4 * ha), coucher: local(midi + 4 * ha) };
+  };
+  const heureTahiti = () => {
+    const parts = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Pacific/Tahiti', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    return { h: +parts.find(p => p.type === 'hour').value, m: +parts.find(p => p.type === 'minute').value };
+  };
+  const hero = $('#hero'), astreVivant = $('#astre-vivant'), metaTheme = $('meta[name="theme-color"]');
+  const forcer = new URLSearchParams(location.search).get('moment'); // ?moment=nuit pour tester
+  const majMaintenant = () => {
+    const { h, m } = heureTahiti(), mn = h * 60 + m;
+    const { lever, coucher } = soleilPapeete();
+    let moment = mn >= lever - 30 && mn < lever + 45 ? 'lever' : mn >= coucher - 60 && mn < coucher + 20 ? 'coucher' : mn >= lever + 45 && mn < coucher - 60 ? 'jour' : 'nuit';
+    if (['lever', 'jour', 'coucher', 'nuit'].includes(forcer)) moment = forcer;
+    hero.dataset.moment = document.documentElement.dataset.moment = moment;
+    // Le soleil suit son arc du lever au coucher ; la nuit, c'est la lune
+    const jour = moment !== 'nuit';
+    const duree = jour ? coucher - lever : 1440 - (coucher - lever);
+    const depuis = jour ? mn - lever : ((mn - coucher) % 1440 + 1440) % 1440;
+    let t = clamp(depuis / duree, 0.04, 0.96);
+    if (forcer) t = { lever: .06, jour: .45, coucher: .93, nuit: .6 }[moment];
+    // Point sur la courbe Q (0,400) (500,-260) (1000,400), dans la zone de l'arc (88vw × 64 % de la hauteur, à 16 % du haut)
+    const bx = 1000 * t, by = (1 - t) * (1 - t) * 400 + 2 * (1 - t) * t * -260 + t * t * 400;
+    astreVivant.style.setProperty('--ax', `calc(6vw + ${(bx / 1000 * 88).toFixed(2)}vw)`);
+    astreVivant.style.setProperty('--ay', `${(16 + by / 400 * 64).toFixed(2)}%`);
+    astreVivant.classList.add('la');
+    $('#direct-heure').textContent = `${h} h ${String(m).padStart(2, '0')}`;
+    if (metaTheme) metaTheme.content = { lever: '#F2A38E', jour: '#2EC4C6', coucher: '#E5673F', nuit: '#0B1838' }[moment];
+  };
+  majMaintenant(); setInterval(majMaintenant, 30000);
+  // Étoiles du ciel de l'arrivée (visibles seulement la nuit)
+  {
+    const ce = $('#hero-etoiles');
+    for (let i = 0; i < 70; i++) {
+      const s = document.createElement('i');
+      s.style.left = (alea() * 100) + '%'; s.style.top = (alea() * 70) + '%';
+      s.style.opacity = (0.35 + alea() * 0.6).toFixed(2);
+      ce.appendChild(s);
+    }
+  }
+  // Météo et houle (Open-Meteo, gratuit, sans clé), comme sur la page Mes liens
+  (async () => {
+    try {
+      const [m, hl] = await Promise.all([
+        fetch('https://api.open-meteo.com/v1/forecast?latitude=-17.54&longitude=-149.57&current=temperature_2m&timezone=Pacific%2FTahiti').then(r => r.json()),
+        fetch('https://marine-api.open-meteo.com/v1/marine?latitude=-17.70&longitude=-149.62&current=wave_height').then(r => r.json()).catch(() => null)
+      ]);
+      const THERMO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>';
+      const VAGUES = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/></svg>';
+      let txt = '';
+      if (m && m.current && m.current.temperature_2m != null) txt += `<span class="info" title="Température">${THERMO}${Math.round(m.current.temperature_2m)}°</span>`;
+      const v = hl && hl.current && hl.current.wave_height;
+      if (v != null) txt += `<span class="info" title="Houle">${VAGUES}<span><span class="vh">houle </span>${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m</span></span>`;
+      $('#direct-meteo').innerHTML = txt;
+    } catch {}
+  })();
 
   /* ---------- Découpe des mots en lettres ---------- */
   const decouper = (el, delai0 = 0) => {
@@ -530,10 +604,6 @@
     l.dataset.r = (alea() * 160 - 80).toFixed(0);
     l.dataset.s = (0.5 + alea() * 1.1).toFixed(2);
   });
-
-  /* ---------- Bandeau ---------- */
-  const phraseBande = $('#phrase-bande').textContent.trim().replace(/\s*✿?\s*$/, '') + ' ✿ ';
-  $('#texte-bande').textContent = phraseBande.repeat(8);
 
   /* ---------- Couronne de fleurs (Heiva) ---------- */
   const couronne = $('#couronne');
@@ -576,12 +646,11 @@
   };
 
   /* ---------- Moteur de scroll ---------- */
-  const hero = $('#hero'), texteBande = $('#texte-bande');
   const ile = $('#ile'), postales = $$('.postale'), ileTexte = $('#ile-texte');
   const tour = $('#tour'), piste = $('#piste'), cartes = $$('.carte');
   const soir = $('#soir'), scSoir = $('#soir-scene'), phrases = $$('.phrase'), boutonsSoir = $('#soir-boutons');
   const fin = $('#fin'), finMot = $('#fin-mot');
-  let longueurBande = 0, vitesse = 0, dernierY = scrollY, aFaire = true;
+  let vitesse = 0, dernierY = scrollY, aFaire = true;
   const racine = document.documentElement; let finGelee = 0;
   addEventListener('scroll', () => { clearTimeout(finGelee); finGelee = setTimeout(() => racine.style.setProperty('--gelee', 0), 90); }, { passive: true });
   const filante = $('#filante'); let prochaineFilante = 0;
@@ -605,8 +674,6 @@
     });
     hero.style.setProperty('--courbe', (9 + ph * 16).toFixed(2) + 'vw');
 
-    // 2. Bandeau qui défile avec le scroll
-    if (longueurBande) texteBande.setAttribute('startOffset', (-((y * 0.7) % longueurBande)).toFixed(1));
 
     // 3. Mon île : les lettres se rassemblent, les cartes postales se posent
     const pi = progresEpingle(ile), a = ease(clamp(pi / 0.4));
@@ -679,7 +746,15 @@
     el.style.width = ''; el.style.maxWidth = '';
     if (largeur > dispo) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * dispo / largeur).toFixed(1) + 'px';
   };
+  // « 5 mots » : la hauteur de la scène suit la longueur des cartes, pour qu'elles glissent
+  // à peu près à la vitesse du doigt ou de la molette (avant : 520vh fixes, deux fois trop lent)
+  const caleTour = () => {
+    if (calme) return;
+    const distance = Math.max(0, piste.scrollWidth - innerWidth);
+    tour.style.height = Math.round(distance * 1.1 + innerHeight) + 'px';
+  };
   const ajusterTout = () => {
+    caleTour();
     finMot.style.fontVariationSettings = '"wdth" 150';      // on mesure au plus large
     ajuster(finMot);
     ajuster($('#hero-titre'), 0.94);
@@ -687,31 +762,12 @@
     aFaire = true;
   };
 
-  // Sur téléphone, la bande rouge suit une vague plus douce, avec des lettres à leurs vraies proportions
-  const svgBande = $('.s-bande > svg'), vagueBande = $('#vague-bande'), texteSvg = svgBande.querySelector('text');
-  const BANDE = {
-    large: { vb: '0 0 1600 260', par: 'none', d: 'M-200 170 C150 40 450 250 800 140 S1450 40 1800 160', ep: 104, taille: 64, dy: 22 },
-    etroit: { vb: '0 0 800 260', par: 'xMidYMid meet', d: 'M-260 150 C40 96 260 196 470 140 S840 92 1060 150', ep: 84, taille: 50, dy: 17 }
-  };
-  const formeBande = () => {
-    const b = BANDE[innerWidth < 700 ? 'etroit' : 'large'];
-    svgBande.setAttribute('viewBox', b.vb); svgBande.setAttribute('preserveAspectRatio', b.par);
-    vagueBande.setAttribute('d', b.d); vagueBande.setAttribute('stroke-width', b.ep);
-    texteSvg.setAttribute('font-size', b.taille); texteSvg.setAttribute('dy', b.dy);
-  };
-  const mesurer = () => {
-    formeBande();
-    try { longueurBande = $('#texte-bande').getComputedTextLength() / 8; } catch { longueurBande = 0; }
-    ajusterTout();
-    aFaire = true;
-  };
-
   if (!calme) {
     const boucle = () => { if (aFaire) dessiner(); requestAnimationFrame(boucle); };
     addEventListener('scroll', () => { aFaire = true; }, { passive: true });
-    addEventListener('resize', mesurer);
-    document.fonts && document.fonts.ready.then(mesurer);
-    mesurer(); requestAnimationFrame(boucle);
+    addEventListener('resize', ajusterTout);
+    document.fonts && document.fonts.ready.then(ajusterTout);
+    ajusterTout(); requestAnimationFrame(boucle);
   } else {
     // Mouvement réduit : état final directement
     scSoir.style.cssText += ';--ciel-haut:#0B1838;--ciel-bas:#1A2A55;--soleil-y:90%;--etoiles:1;--mer:#0A1430;--moorea:#070B1A';
@@ -720,20 +776,11 @@
     addEventListener('resize', ajusterTout);
   }
   document.getElementById('annee').textContent = new Date().getFullYear();
-
-  /* ---------- Écran de chargement (une fois par visite) ---------- */
-  const ecran = $('#chargement');
-  let dejaVu = false;
-  try { dejaVu = sessionStorage.getItem('chargement-vu') === '1'; sessionStorage.setItem('chargement-vu', '1'); } catch {}
-  if (!calme && !dejaVu) {
-    document.documentElement.classList.add('attente');
-    ecran.hidden = false;
-    setTimeout(() => {
-      document.documentElement.classList.remove('attente');
-      ecran.classList.add('part');
-      setTimeout(() => ecran.remove(), 950);
-    }, 1700);
-  } else ecran.remove();
+  // Retour en haut, en douceur (directement si les animations sont réduites), puis le focus revient sur le logo
+  $('#remonter').addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: calme ? 'auto' : 'smooth' });
+    $('.logo').focus({ preventScroll: true });
+  });
 
   /* ---------- Curseur tiare + traînée de pétales (souris uniquement) ---------- */
   if (matchMedia('(pointer: fine)').matches) {

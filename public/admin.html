@@ -8,36 +8,44 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/admin.webmanifest">
-<meta name="theme-color" content="#B3212E">
+<meta name="theme-color" content="#FFFDF9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Admin Landry">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --rouge: #B3212E; --rouge-pale: #F6E3E1; --fond: #F6F3EE; --carte: #fff; --encre: #1E1E1E; --doux: #666; --trait: #DDD6CC; --vert: #1E7A43; --bas: 0px; }
   * { box-sizing: border-box; min-width: 0; }
   [hidden] { display: none !important; }
   html { scroll-padding-top: calc(var(--haut-entete, 104px) + 60px); }
-  body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.5 "Instrument Sans", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--rouge); color: #fff; }
+  html { scrollbar-color: #CFC6BA var(--fond); }
+  .ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
   /* ---------- En-tête ---------- */
-  header.barre { position: sticky; top: 0; z-index: 30; background: var(--rouge); color: #fff; padding: calc(env(safe-area-inset-top) + 10px) 14px 0; }
-  .haut { display: flex; align-items: center; gap: 10px; max-width: 1180px; margin: 0 auto; padding-bottom: 8px; }
-  .haut h1 { font: 600 1.15rem/1.2 system-ui, sans-serif; margin: 0; flex: none; }
-  .haut .voir { color: #fff; font-size: .9rem; margin-left: auto; flex: none; }
-  .btn-rafraichir { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; background: rgba(255,255,255,.18); color: #fff; border-radius: 10px; flex: none; }
-  .btn-rafraichir span { font-size: 1.25rem; line-height: 1; display: inline-block; }
-  .btn-rafraichir small { font-weight: 400; font-size: .75rem; opacity: .85; white-space: nowrap; }
+  header.barre { position: sticky; top: 0; z-index: 30; background: #FFFDF9; color: var(--encre); border-bottom: 1px solid var(--trait); padding: calc(env(safe-area-inset-top) + 10px) 14px 0; }
+  .haut { display: flex; align-items: center; gap: 10px; max-width: var(--largeur, 760px); margin: 0 auto; padding-bottom: 8px; }
+  .haut h1 { font: 400 1.3rem/1.2 "Young Serif", Georgia, serif; margin: 0; flex: none; display: flex; align-items: center; gap: 6px; }
+  .haut h1 svg { width: 22px; height: 22px; color: var(--rouge); }
+  .haut .voir { color: var(--rouge); font-weight: 600; text-underline-offset: 3px; font-size: .9rem; margin-left: auto; flex: none; }
+  .btn-rafraichir { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; background: #F0EBE4; color: var(--encre); border-radius: 10px; flex: none; }
+  .btn-rafraichir:hover, .btn-loupe:hover { background: #E7E0D6; }
+  .btn-rafraichir span { font-size: 1.1rem; line-height: 1; display: inline-grid; }
+  .btn-rafraichir small { font-weight: 500; font-size: .75rem; color: #6A6058; white-space: nowrap; }
   .btn-rafraichir.tourne span { animation: rafraichit .8s linear infinite; }
   @keyframes rafraichit { to { transform: rotate(360deg); } }
   @media (max-width: 720px) { .btn-rafraichir small { display: none; } .btn-rafraichir { margin-left: auto; } .btn-rafraichir + .voir { margin-left: 0; } }
   @media (prefers-reduced-motion: reduce) { .btn-rafraichir.tourne span { animation: none; opacity: .5; } }
   .recherche { position: relative; flex: 1; max-width: 420px; margin-left: 12px; }
-  .recherche input { background: rgba(255,255,255,.18); border: 0; color: #fff; padding: .5rem .8rem .5rem 2.1rem; min-height: 40px; }
-  .recherche input::placeholder { color: rgba(255,255,255,.8); }
-  .recherche input:focus { background: #fff; color: var(--encre); }
-  .recherche::before { content: "⌕"; position: absolute; left: .7rem; top: 50%; translate: 0 -52%; font-size: 1.2rem; opacity: .9; pointer-events: none; }
-  .recherche kbd { position: absolute; right: .6rem; top: 50%; translate: 0 -50%; font: 600 .7rem system-ui; opacity: .8; border: 1px solid rgba(255,255,255,.6); border-radius: 4px; padding: 0 4px; pointer-events: none; }
+  .recherche input { background: #F3EEE7; border: 1px solid transparent; color: var(--encre); padding: .5rem .8rem .5rem 2.1rem; min-height: 40px; }
+  .recherche input::placeholder { color: #7A6F66; }
+  .recherche input:focus { background: #fff; border-color: var(--trait); }
+  .recherche::before { content: ""; position: absolute; left: .75rem; top: 50%; translate: 0 -50%; width: 16px; height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A6F66' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; z-index: 1; }
+  .recherche kbd { position: absolute; right: .6rem; top: 50%; translate: 0 -50%; font: 600 .7rem system-ui; color: #7A6F66; border: 1px solid #CFC6BA; border-radius: 4px; padding: 0 4px; pointer-events: none; }
   .recherche input:focus + kbd { display: none; }
   .resultats { position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: #fff; color: var(--encre); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.25); overflow: hidden; max-height: 60vh; overflow-y: auto; }
   .resultats button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #EEE; }
@@ -45,15 +53,17 @@
   .resultats small { display: block; color: var(--doux); }
   .resultats .rien { padding: 12px 14px; color: var(--doux); }
   @media (max-width: 720px) { .recherche { display: none; margin: 0; max-width: none; } .recherche.ouverte { display: block; position: absolute; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 6px); } .btn-loupe { display: inline-grid !important; } }
-  .btn-loupe { display: none !important; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; background: rgba(255,255,255,.18); font-size: 1.2rem; border-radius: 10px; margin-left: auto; }
+  .btn-loupe { display: none !important; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; background: #F0EBE4; color: var(--encre); font-size: 1.15rem; border-radius: 10px; margin-left: auto; }
 
   /* Onglets du haut (ordinateur) */
-  nav.onglets { display: flex; gap: 2px; overflow-x: auto; max-width: 1180px; margin: 0 auto; scrollbar-width: none; }
+  nav.onglets { display: flex; gap: 2px; overflow-x: auto; max-width: var(--largeur, 760px); margin: 0 auto; scrollbar-width: none; }
   nav.onglets::-webkit-scrollbar { display: none; }
-  nav.onglets a, .barre-bas a { color: #fff; text-decoration: none; font-weight: 600; }
-  nav.onglets a { flex: none; font-size: .95rem; padding: 10px 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
-  nav.onglets a.actif { border-bottom-color: #fff; }
-  .pastille { display: inline-block; min-width: 1.3em; padding: 0 .35em; margin-left: .3em; border-radius: 999px; background: #fff; color: var(--rouge); font-size: .72rem; text-align: center; line-height: 1.5; }
+  nav.onglets a, .barre-bas a { color: #6A6058; text-decoration: none; font-weight: 600; }
+  nav.onglets a:hover { color: var(--encre); }
+  nav.onglets a { flex: none; font-size: .95rem; padding: 10px 12px; margin-bottom: -1px; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav.onglets a.actif { color: var(--rouge); border-bottom-color: var(--rouge); }
+  nav.onglets a:first-child { margin-left: -12px; }
+  .pastille { display: inline-block; min-width: 1.3em; padding: 0 .35em; margin-left: .3em; border-radius: 999px; background: var(--rouge); color: #fff; font-size: .72rem; text-align: center; line-height: 1.5; }
 
   /* Barre du bas (téléphone) */
   .barre-bas { display: none; }
@@ -61,21 +71,23 @@
     :root { --bas: calc(64px + env(safe-area-inset-bottom)); }
     nav.onglets { display: none; }
     .barre-bas { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--trait); padding: 4px 2px env(safe-area-inset-bottom); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
-    .barre-bas a, .barre-bas button { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 1px; padding: 6px 0; color: #7A6F66; font: 600 .68rem/1.1 system-ui, sans-serif; cursor: pointer; position: relative; text-align: center; }
-    .barre-bas .i { font-size: 1.35rem; line-height: 1.1; }
+    .barre-bas a, .barre-bas button { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 1px; padding: 6px 0; color: #7A6F66; font: 600 .68rem/1.1 "Instrument Sans", system-ui, sans-serif; cursor: pointer; position: relative; text-align: center; }
+    .barre-bas .i { font-size: 1.4rem; line-height: 1; display: grid; place-items: center; height: 26px; }
+    .barre-bas .actif .i { stroke-width: 2.4; }
     .barre-bas .actif { color: var(--rouge); }
     .barre-bas .pastille { position: absolute; top: 2px; left: 52%; background: var(--rouge); color: #fff; margin: 0; }
     .barre-bas a:focus-visible, .barre-bas button:focus-visible { outline: 3px solid var(--rouge); outline-offset: -3px; border-radius: 8px; }
   }
   .feuille-plus { position: fixed; left: 8px; right: 8px; bottom: calc(var(--bas) + 8px); z-index: 31; background: #fff; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 6px; display: grid; }
-  .feuille-plus a { padding: 14px 16px; border-radius: 10px; color: var(--encre); text-decoration: none; font-weight: 600; }
+  .feuille-plus a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; color: var(--encre); text-decoration: none; font-weight: 600; }
+  .feuille-plus .ic { font-size: 1.2rem; color: #6A6058; }
   .feuille-plus a:hover { background: var(--rouge-pale); }
 
   /* ---------- Mise en page ---------- */
   .page { max-width: 1180px; margin: 0 auto; padding: 0 14px calc(var(--bas) + 80px); }
   .colonnes { display: grid; gap: 24px; }
   main { max-width: 760px; width: 100%; margin: 0 auto; }
-  @media (min-width: 1100px) { body.avec-apercu .colonnes { grid-template-columns: minmax(0, 1fr) 360px; } body.avec-apercu main { margin: 0; } }
+  @media (min-width: 1100px) { body.avec-apercu { --largeur: 1180px; } body.avec-apercu .colonnes { grid-template-columns: minmax(0, 1fr) 360px; } body.avec-apercu main { margin: 0; } }
   .sous-onglets { position: sticky; top: var(--haut-entete, 104px); z-index: 20; display: flex; gap: 6px; overflow-x: auto; padding: 12px 0 10px; background: var(--fond); scrollbar-width: none; }
   .sous-onglets::-webkit-scrollbar { display: none; }
   .sous-onglets button { flex: none; min-height: 38px; padding: .3rem .95rem; border-radius: 999px; background: #EAE4DB; color: var(--encre); font-size: .9rem; }
@@ -84,7 +96,7 @@
   body.tout section { padding-top: 26px; }
   .titre-tout { display: none; font-size: .8rem; font-weight: 700; color: var(--rouge); margin-bottom: 2px; }
   body.tout .titre-tout { display: block; }
-  h2 { font-size: 1.25rem; margin: 0 0 .25rem; }
+  h2 { font: 400 1.45rem/1.2 "Young Serif", Georgia, serif; margin: .35rem 0 .3rem; }
   h3 { font-size: 1rem; margin: 1.25rem 0 .5rem; }
   .aide { color: var(--doux); font-size: .9375rem; margin: 0 0 .9rem; }
   .boite { background: var(--carte); border-radius: 14px; padding: 16px; box-shadow: 0 1px 0 var(--trait); }
@@ -110,6 +122,7 @@
   .prefixe input { border: 0; padding-left: 0; }
   .erreur { color: var(--rouge); font-weight: 600; margin: .5rem 0 0; }
   .vide { color: var(--doux); }
+  p.vide { margin: 0; padding: 22px 16px; text-align: center; border: 1.5px dashed var(--trait); border-radius: 14px; }
   .ajouter { width: 100%; background: #fff; color: var(--rouge); border: 2px dashed #E0B9BC; margin-bottom: 10px; }
   .interrupteur { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--trait); font-weight: 600; }
   .interrupteur:last-child { border-bottom: 0; }
@@ -126,18 +139,23 @@
   .choix label:has(input:checked) { border-color: var(--rouge); background: var(--rouge-pale); }
   .choix input { width: 18px; height: 18px; flex: none; accent-color: var(--rouge); }
   .choix small { display: block; font-weight: 400; color: var(--doux); }
+  .choix .nuance { margin-left: auto; flex: none; width: 64px; height: 34px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
   details.options { margin-top: 10px; }
   details.options summary { cursor: pointer; color: var(--doux); font-weight: 600; font-size: .9rem; }
 
   /* ---------- Tableau de bord ---------- */
   .a-traiter { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
-  .a-traiter button { all: unset; box-sizing: border-box; cursor: pointer; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 1px 0 var(--trait); display: flex; align-items: center; gap: 12px; border-left: 5px solid var(--rouge); }
-  .a-traiter button.calme { border-left-color: var(--trait); }
+  .a-traiter button { all: unset; box-sizing: border-box; cursor: pointer; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 1px 0 var(--trait); display: flex; align-items: center; gap: 12px; background: var(--rouge-pale); transition: transform .15s ease; }
+  .a-traiter button:hover { transform: translateY(-1px); }
+  .a-traiter button:not(.calme) b { color: var(--rouge); }
+  .a-traiter button.calme { background: #fff; }
+  .a-traiter button.calme b { color: #A89E92; }
   .a-traiter b { font-size: 1.6rem; line-height: 1; font-variant-numeric: tabular-nums; min-width: 1.4em; }
   .a-traiter span { font-weight: 600; }
   .a-traiter small { display: block; color: var(--doux); font-weight: 400; }
   .a-traiter button:focus-visible { outline: 3px solid var(--rouge); outline-offset: 2px; }
-  .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .tuiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 560px) { .tuiles { grid-template-columns: repeat(3, 1fr); } }
   .tuile { background: var(--carte); border-radius: 12px; padding: 12px; box-shadow: 0 1px 0 var(--trait); }
   .tuile b { display: block; font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .tuile span { font-size: .85rem; color: var(--doux); }
@@ -158,7 +176,7 @@
   .liste { display: grid; gap: 8px; }
   .carte { position: relative; background: var(--carte); border-radius: 12px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; box-shadow: 0 1px 0 var(--trait); transition: opacity .2s; }
   .carte.eteint { opacity: .55; }
-  .carte.non-lu { border-left: 4px solid var(--rouge); }
+  .carte.non-lu { background: #FFF6F5; box-shadow: 0 0 0 1.5px #EFC7CA; }
   .carte.flash { animation: flash 1.6s ease; }
   @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--rouge); } }
   .carte .ico { width: 42px; height: 42px; flex: none; border-radius: 10px; background: var(--rouge-pale); color: var(--rouge); display: grid; place-items: center; overflow: hidden; font-size: 1.2rem; }
@@ -230,7 +248,7 @@
   .version { display: grid; gap: 8px; margin-top: 12px; }
   .version .ligne-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
   .version b.num { font-size: 1.15rem; }
-  .version .maj { border-left: 4px solid var(--rouge); background: var(--rouge-pale); padding: 8px 10px; border-radius: 8px; }
+  .version .maj { background: var(--rouge-pale); padding: 8px 10px; border-radius: 8px; }
   .version .maj a { font-weight: 600; }
   /* Outils */
   .qr-apercu { width: min(260px, 70vw); margin: 14px auto; }
@@ -278,15 +296,15 @@
 <body>
 <header class="barre">
   <div class="haut">
-    <h1>Admin 🌺</h1>
+    <h1><svg viewBox="140 140 120 120" aria-hidden="true"><g fill="currentColor"><path d="M200 200 C190 186 188 166 200 148 C212 166 210 186 200 200 Z"/><path transform="rotate(51.43 200 200)" d="M200 200 C190 186 188 166 200 148 C212 166 210 186 200 200 Z"/><path transform="rotate(102.86 200 200)" d="M200 200 C190 186 188 166 200 148 C212 166 210 186 200 200 Z"/><path transform="rotate(154.29 200 200)" d="M200 200 C190 186 188 166 200 148 C212 166 210 186 200 200 Z"/><path transform="rotate(205.71 200 200)" d="M200 200 C190 186 188 166 200 148 C212 166 210 186 200 200 Z"/><path transform="rotate(257.14 200 200)" d="M200 200 C190 186 188 166 200 148 C212 166 210 186 200 200 Z"/><path transform="rotate(308.57 200 200)" d="M200 200 C190 186 188 166 200 148 C212 166 210 186 200 200 Z"/></g></svg>Admin</h1>
     <div class="recherche" id="recherche" hidden>
       <input id="champ-recherche" type="search" placeholder="Rechercher un lien, un fichier, un message…" autocomplete="off" aria-label="Rechercher dans l'admin">
       <kbd>Ctrl K</kbd>
       <div class="resultats" id="resultats" hidden></div>
     </div>
-    <button class="btn-loupe" id="btn-loupe" type="button" aria-label="Rechercher" hidden>⌕</button>
-    <button class="btn-rafraichir" id="btn-rafraichir" type="button" aria-label="Rafraîchir" title="Rafraîchir" hidden><span aria-hidden="true">↻</span><small id="a-jour"></small></button>
-    <a class="voir" href="/bio" target="_blank" rel="noopener">Voir le site</a>
+    <button class="btn-loupe" id="btn-loupe" type="button" aria-label="Rechercher" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
+    <button class="btn-rafraichir" id="btn-rafraichir" type="button" aria-label="Rafraîchir" title="Rafraîchir" hidden><span aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></span><small id="a-jour"></small></button>
+    <a class="voir" href="/liens" target="_blank" rel="noopener">Voir le site</a>
   </div>
   <nav class="onglets" id="onglets" hidden aria-label="Onglets"></nav>
 </header>
@@ -337,12 +355,12 @@
       <h2>Couleurs de la bio</h2>
       <p class="aide">« Le ciel de Tahiti » change tout seul : lever rose, journée rouge, coucher doré, nuit bleue, aux vraies heures du soleil. Les autres thèmes restent fixes.</p>
       <form id="form-palette" class="boite choix" novalidate>
-        <label><input type="radio" name="palette" value="auto"><span>Le ciel de Tahiti<small>Automatique selon l'heure (conseillé)</small></span></label>
-        <label><input type="radio" name="palette" value="lagon"><span>Lagon<small>Turquoise et blanc, frais et calme</small></span></label>
-        <label><input type="radio" name="palette" value="tifaifai"><span>Tifaifai<small>Le rouge et blanc d'origine, toute la journée</small></span></label>
-        <label><input type="radio" name="palette" value="tapa"><span>Tapa<small>Brun et beige, motifs gravés</small></span></label>
-        <label><input type="radio" name="palette" value="monoi"><span>Monoï<small>Doré et crème, très doux</small></span></label>
-        <label><input type="radio" name="palette" value="ocean"><span>Océan profond<small>Bleu nuit, bulles qui remontent</small></span></label>
+        <label><input type="radio" name="palette" value="auto"><span>Le ciel de Tahiti<small>Automatique selon l'heure (conseillé)</small></span><i class="nuance" style="background:linear-gradient(90deg,#B8475F 0 25%,#B3212E 0 50%,#A84B22 0 75%,#10264A 0)" aria-hidden="true"></i></label>
+        <label><input type="radio" name="palette" value="lagon"><span>Lagon<small>Turquoise et blanc, frais et calme</small></span><i class="nuance" style="background:linear-gradient(90deg,#0E7C86 0 60%,#CFF3F1 0)" aria-hidden="true"></i></label>
+        <label><input type="radio" name="palette" value="tifaifai"><span>Tifaifai<small>Le rouge et blanc d'origine, toute la journée</small></span><i class="nuance" style="background:linear-gradient(90deg,#B3212E 0 60%,#F6E3E1 0)" aria-hidden="true"></i></label>
+        <label><input type="radio" name="palette" value="tapa"><span>Tapa<small>Brun et beige, motifs gravés</small></span><i class="nuance" style="background:linear-gradient(90deg,#6B4423 0 60%,#F1DDBB 0)" aria-hidden="true"></i></label>
+        <label><input type="radio" name="palette" value="monoi"><span>Monoï<small>Doré et crème, très doux</small></span><i class="nuance" style="background:linear-gradient(90deg,#8C6A2F 0 60%,#FBEBC4 0)" aria-hidden="true"></i></label>
+        <label><input type="radio" name="palette" value="ocean"><span>Océan profond<small>Bleu nuit, bulles qui remontent</small></span><i class="nuance" style="background:linear-gradient(90deg,#0A2E4D 0 60%,#BFE3F5 0)" aria-hidden="true"></i></label>
       </form>
     </section>
 
@@ -588,7 +606,7 @@
       <p class="aide">Pour n'importe quel lien ou texte. PNG pour les stories, SVG pour l'impression (net à toutes les tailles).</p>
       <div class="boite qr-gen">
         <div class="grille">
-          <label>Lien ou texte<input id="qr-texte-gen" placeholder="https://landrypf.com/bio" value="https://landrypf.com/bio"></label>
+          <label>Lien ou texte<input id="qr-texte-gen" placeholder="https://landrypf.com/liens" value="https://landrypf.com/liens"></label>
           <div><span class="etiquette">Couleur</span>
             <div class="couleurs" id="qr-couleurs" role="group" aria-label="Couleur du QR code"></div>
           </div>
@@ -830,15 +848,17 @@
   /* =====================================================================
      Onglets : un seul écran à la fois (ou « Tout »)
      ===================================================================== */
+  /* Icônes des onglets (Lucide, licence ISC) */
+  const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ONGLETS = [
-    { id: 'tableau', nom: 'Tableau de bord', court: 'Accueil', i: '🏠' },
-    { id: 'bio', nom: 'Page bio', court: 'Bio', i: '🌺' },
-    { id: 'accueil', nom: "Page d'accueil", court: 'Site', i: '🌊' },
-    { id: 'fichiers', nom: 'Fichiers', court: 'Fichiers', i: '📁' },
-    { id: 'messages', nom: 'Messages', court: 'Messages', i: '💬' },
-    { id: 'outils', nom: 'Outils', court: 'Outils', i: '🧰' },
-    { id: 'reglages', nom: 'Réglages', court: 'Réglages', i: '⚙️' },
-    { id: 'tout', nom: 'Tout', court: 'Tout', i: '☰' }
+    { id: 'tableau', nom: 'Tableau de bord', court: 'Accueil', i: ic('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/>') },
+    { id: 'bio', nom: 'Page bio', court: 'Bio', i: ic('<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12M12 22c4.2 0 7-1.67 7-4.5-2.8 0-7 1.5-7 4.5ZM12 22c-4.2 0-7-1.67-7-4.5 2.8 0 7 1.5 7 4.5Z"/>') },
+    { id: 'accueil', nom: "Page d'accueil", court: 'Site', i: ic('<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/>') },
+    { id: 'fichiers', nom: 'Fichiers', court: 'Fichiers', i: ic('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>') },
+    { id: 'messages', nom: 'Messages', court: 'Messages', i: ic('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>') },
+    { id: 'outils', nom: 'Outils', court: 'Outils', i: ic('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>') },
+    { id: 'reglages', nom: 'Réglages', court: 'Réglages', i: ic('<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>') },
+    { id: 'tout', nom: 'Tout', court: 'Tout', i: ic('<path d="M4 6h16M4 12h16M4 18h16"/>') }
   ];
   const sections = $$('main section');
   sections.forEach(s => {
@@ -848,8 +868,8 @@
   const pastilleHTML = (id) => `<span class="pastille" data-pastille="${id}" hidden></span>`;
   $('#onglets').innerHTML = ONGLETS.map(o => `<a href="#${o.id}" data-onglet="${o.id}">${o.nom}${pastilleHTML(o.id)}</a>`).join('');
   $('#barre-bas').innerHTML = ONGLETS.slice(0, 5).map(o => `<a href="#${o.id}" data-onglet="${o.id}"><span class="i" aria-hidden="true">${o.i}</span>${o.court}${pastilleHTML(o.id)}</a>`).join('')
-    + `<button type="button" id="btn-plus" aria-expanded="false"><span class="i" aria-hidden="true">⋯</span>Plus</button>`;
-  $('#feuille-plus').innerHTML = ONGLETS.slice(5).map(o => `<a href="#${o.id}">${o.i} ${o.nom}</a>`).join('');
+    + `<button type="button" id="btn-plus" aria-expanded="false"><span class="i" aria-hidden="true">${ic('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</span>Plus</button>`;
+  $('#feuille-plus').innerHTML = ONGLETS.slice(5).map(o => `<a href="#${o.id}">${o.i}${o.nom}</a>`).join('');
   $('#btn-plus').addEventListener('click', (e) => { e.stopPropagation(); const f = $('#feuille-plus'); f.hidden = !f.hidden; $('#btn-plus').setAttribute('aria-expanded', String(!f.hidden)); });
   document.addEventListener('click', (e) => { if (!e.target.closest('#feuille-plus, #btn-plus')) $('#feuille-plus').hidden = true; });
 
@@ -1189,7 +1209,6 @@
 
   const GROUPES = [
     ['Le titre', [['hero1', 'Ligne 1 du grand titre', 'Ia ora', 12], ['hero2', 'Ligne 2 du grand titre', 'na !', 12], ['descends', 'Petite note manuscrite', 'descends doucement', 40]]],
-    ['Le bandeau', [['bande', 'Phrase qui défile (sépare les morceaux par ✿)', 'Entre le lagon et la montagne ✿ Ia ora na ✿ Mauruuru', 120]]],
     ['Mon île', [['ile_mot', 'Grand mot', 'Tahiti', 10], ['p1_legende', 'Légende carte postale 1', 'le lagon, 7h du matin', 40], ['p2_legende', 'Légende carte postale 2', 'la tiare du jardin', 40],
       ['p3_legende', 'Légende carte postale 3', 'fin de journée', 40], ['ile_texte', 'Petit texte', "Deux volcans reliés par l'isthme de Taravao : Tahiti Nui, la grande, et Tahiti Iti, la petite. C'est ici que je vis.", 300, true]]],
     ['Les 5 mots', [['tour_titre', 'Grand titre (une ligne par mot)', 'Mon\nTahiti\nen 5\nmots', 60, true], ['tour_note', 'Petite note', 'continue de descendre, ça glisse', 60],
@@ -1877,7 +1896,7 @@
      Aperçu en direct de la bio
      ===================================================================== */
   const iframeCote = $('#apercu-iframe'), iframePlein = $('#apercu-plein');
-  const urlApercu = () => '/bio?apercu=1&t=' + Date.now();
+  const urlApercu = () => '/liens?apercu=1&t=' + Date.now();
   const chargerApercu = () => { if (innerWidth >= 1100 && !iframeCote.src) iframeCote.src = urlApercu(); };
   let minuterieApercu;
   const rafraichirApercu = () => {

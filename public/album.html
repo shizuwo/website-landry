@@ -72,7 +72,9 @@
   .verrou button, .sortie { font: 600 1rem "Instrument Sans", system-ui, sans-serif; min-height: 48px; width: 100%; border: 0; border-radius: 999px; background: #10264A; color: #fff; cursor: pointer; }
   .verrou .err { color: #B3212E; font: 600 .95rem "Instrument Sans", system-ui, sans-serif; margin: 8px 0 0; min-height: 1.3em; }
   .verrou input:focus-visible, .verrou button:focus-visible { outline: 3px solid #10264A; outline-offset: 2px; }
-  .sortie { width: auto; padding: 0 1.2rem; background: rgba(255,255,255,.12); margin: 0 6vw 10px; }
+  .sortie { width: auto; padding: 0 1.2rem; background: rgba(255,255,255,.12); margin: 0 6vw 10px; display: inline-flex; align-items: center; gap: .5rem; }
+  .cadenas { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.05em; }
+  .sous .cadenas { width: .7em; height: .7em; margin-left: .15em; }
   footer { background: var(--mape); color: var(--papier); text-align: center; padding: 50px 20px 40px; border-radius: 50% 50% 0 0 / 6vw 6vw 0 0; }
   footer a { color: var(--papier); font-weight: 600; }
 
@@ -100,7 +102,7 @@
 <header>
   <a class="retour d" href="./">Landry</a>
   <h1 class="d" aria-label="Album privé"><span aria-hidden="true">Album</span></h1>
-  <p class="sous note">réservé aux proches 🔒</p>
+  <p class="sous note">réservé aux proches <svg class="cadenas" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></p>
 </header>
 
 <main>
@@ -111,17 +113,17 @@
     <button>Ouvrir l'album</button>
     <p class="err" id="err" role="alert"></p>
   </form>
-  <button class="sortie" id="sortie" type="button" hidden>🔒 Verrouiller l'album sur cet appareil</button>
+  <button class="sortie" id="sortie" type="button" hidden><svg class="cadenas" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Verrouiller l'album sur cet appareil</button>
   <div class="mur" id="mur" aria-live="polite"></div>
   <div class="vide note" id="vide" hidden>
     <span class="scotch"></span>
     <p id="vide-texte">L'album est vide pour l'instant. 🌺</p>
-    <a href="bio.html">Mes liens</a>
+    <a href="/liens">Mes liens</a>
   </div>
 </main>
 
 <footer>
-  <p><a href="./">Accueil</a> · <a href="bio.html">Mes liens</a></p>
+  <p><a href="./">Accueil</a> · <a href="/liens">Mes liens</a></p>
   <p style="opacity:.8;font-size:.875rem">© <span id="annee">2026</span> Landry · Tahiti · <a href="mentions.html">Mentions légales</a></p>
 </footer>
 

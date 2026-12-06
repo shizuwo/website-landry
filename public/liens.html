@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mes liens · Landry</title>
 <meta name="description" content="Ia ora na ! Je suis Landry, de Tahiti. Tous mes liens au même endroit.">
-<link rel="canonical" href="https://landrypf.com/bio">
+<link rel="canonical" href="https://landrypf.com/liens">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://landrypf.com/bio">
+<meta property="og:url" content="https://landrypf.com/liens">
 <meta property="og:title" content="Mes liens · Landry">
 <meta property="og:description" content="Ia ora na ! Tous mes liens au même endroit.">
 <meta name="theme-color" content="#B3212E">
@@ -25,6 +25,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<script>
+  /* Les réglages de l'admin (couleur, disposition, livre d'or, contact) sont gardés de la dernière visite :
+     la page s'affiche tout de suite dans la bonne couleur, sans flash rouge */
+  try {
+    const r = JSON.parse(localStorage.getItem('bio-reglages') || 'null'), h = document.documentElement;
+    if (r) {
+      h.dataset.palette = r.palette || 'auto';
+      h.classList.toggle('liens-d-abord', r.disposition === 'liens');
+      h.classList.toggle('sans-livre', r.livre === false);
+      h.classList.toggle('sans-contact', r.contact === false);
+    } else h.classList.add('attente');
+  } catch {}
+</script>
 <style>
   /*
     IDÉE : un tifaifai (couvre-lit tahitien en appliqué) qui se coud sous tes yeux.
@@ -60,7 +73,13 @@
   .bulles i { position: absolute; bottom: -20px; border-radius: 50%; border: 1.5px solid rgba(191,227,245,.45); animation: bulle linear infinite; }
   @keyframes bulle { to { transform: translate(var(--dx, 10px), -110vh); } }
   @media (prefers-reduced-motion: reduce) { .bulles i { animation: none !important; } }
-  .bascule-moment { border: 0; color: inherit; cursor: pointer; font: inherit; font-size: .875rem; font-weight: 600; }
+  .bascule-moment { border: 0; color: inherit; cursor: pointer; font: inherit; font-size: .875rem; font-weight: 600; padding: .35rem .6rem !important; transition: background-color .2s ease; }
+  .bascule-moment:hover { background: color-mix(in srgb, var(--blanc) 24%, transparent); }
+  .pastille svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+  .pastille .sep { opacity: .5; }
+  ::selection { background: var(--blanc); color: var(--fond); }
+  html { scrollbar-color: color-mix(in srgb, var(--blanc) 35%, transparent) var(--fond); }
+  input, textarea { caret-color: var(--fond); }
   .bascule-moment:focus-visible { outline: 3px solid var(--blanc); outline-offset: 2px; }
 
   * { box-sizing: border-box; }
@@ -99,12 +118,12 @@
   }
   .motif { outline: none; }
   .motif:focus-visible { outline: 3px solid var(--blanc); outline-offset: 6px; }
-  .tourne { transform-origin: 200px 200px; animation: tourne 80s linear 2.6s infinite; }
+  .tourne { transform-origin: 200px 200px; animation: tourne 80s linear 1.8s infinite; }
   .tourne-clic { transform-origin: 200px 200px; }
   .spin .tourne-clic { animation: clic 1s cubic-bezier(.3,1.15,.5,1); }
   .feuille { transform-origin: 200px 200px; transform-box: view-box; animation: pose .55s cubic-bezier(.2,1.3,.4,1) both; }
   .nervure { stroke-dasharray: 120; stroke-dashoffset: 120; animation: trace .5s ease-out forwards; }
-  .coeur   { transform-origin: 200px 200px; transform-box: view-box; animation: pose .5s cubic-bezier(.2,1.3,.4,1) 1.5s both; }
+  .coeur   { transform-origin: 200px 200px; transform-box: view-box; animation: pose .5s cubic-bezier(.2,1.3,.4,1) .85s both; }
   .petale  { transform-origin: 200px 200px; transform-box: view-box; animation: eclot .5s cubic-bezier(.2,1.4,.4,1) both; }
   #petales { transform-origin: 200px 200px; transform-box: view-box; transition: transform 1.2s ease; }
   [data-moment="nuit"] #petales { transform: scale(.72) rotate(-12deg); } /* la tiare se referme la nuit */
@@ -116,7 +135,7 @@
   @keyframes clic  { to { transform: rotate(360deg); } }
 
   /* ---------- Compteur Mauruuru ---------- */
-  .merci { display: flex; flex-direction: column; align-items: center; gap: .15rem; margin-bottom: 1.25rem; animation: apparait .6s ease 2.1s both; }
+  .merci { display: flex; flex-direction: column; align-items: center; gap: .15rem; margin-bottom: 1.25rem; animation: apparait .6s ease 1.1s both; }
   .merci .total { font-weight: 600; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
   .merci .indice { font-size: .875rem; color: var(--doux); }
   .plus1 { position: fixed; pointer-events: none; font-weight: 600; font-size: 1.25rem; z-index: 60; animation: plus1 1s ease-out forwards; }
@@ -132,7 +151,7 @@
     display: flex; align-items: center; gap: .6rem; text-align: left;
     padding: .55rem .9rem; border-radius: 14px; margin: 0 0 .875rem; max-width: 100%;
     background: color-mix(in srgb, var(--blanc) 13%, transparent);
-    font-size: .9375rem; animation: apparait .6s ease 2.2s both;
+    font-size: .9375rem; animation: apparait .6s ease .45s both;
   }
   .statut b, .musique b { font-weight: 600; }
   .infos .musique { margin: 0; }
@@ -141,7 +160,7 @@
   .musique img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
   .musique .titre { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
 
-  .bio { margin: .25rem 0 1.75rem; max-width: 30ch; font-size: 1.0625rem; color: var(--doux); animation: apparait .7s ease 2.2s both; }
+  .bio { margin: .25rem 0 1.75rem; max-width: 30ch; font-size: 1.0625rem; color: var(--doux); animation: apparait .7s ease .5s both; }
   @keyframes monte    { from { transform: translateY(.6em); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes apparait { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
@@ -149,14 +168,16 @@
   .infos { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .875rem; margin: 0 0 1.5rem; }
   .infos:not(:has(> :not([hidden]))) { display: none; }
   /* Disposition « liens en haut » : les infos passent sous les boutons */
-  main.liens-d-abord .infos { order: 1; margin: 1.5rem 0 0; }
-  main.liens-d-abord .blocs, main.liens-d-abord .partage { order: 2; }
+  .liens-d-abord main .infos { order: 1; margin: 1.5rem 0 0; }
+  .liens-d-abord main .blocs, .liens-d-abord main .partage { order: 2; }
+  /* Livre d'or et contact : cachés tant qu'on ne sait pas s'ils sont activés */
+  html.attente .livre, html.sans-livre #livre, html.sans-contact #contact { display: none; }
 
   /* ---------- Boutons ---------- */
   .liens { list-style: none; padding: 0; margin: 0; width: 100%; display: grid; gap: .875rem; }
   /* Les boutons attendent que la liste soit arrivée, puis apparaissent tous en cascade, dans l'ordre */
   .liens:not(.pret) li { opacity: 0; }
-  .liens.pret li { animation: monte .6s cubic-bezier(.2,.9,.3,1) both; animation-delay: calc(var(--d0, 0s) + var(--i, 0) * .15s); }
+  .liens.pret li { animation: monte .6s cubic-bezier(.2,.9,.3,1) both; animation-delay: calc(var(--d0, 0s) + var(--i, 0) * .08s); }
   .liens a {
     display: flex; align-items: center; gap: .9rem;
     min-height: 60px; padding: .9rem 1.25rem;
@@ -173,6 +194,24 @@
   .liens .txt { flex: 1; }
   .liens small { display: block; font-weight: 400; font-size: .875rem; color: var(--btn-sous); }
   @keyframes secoue { 25% { transform: rotate(-12deg); } 60% { transform: rotate(10deg); } }
+  /* « Découvrir mon monde » : une vraie carte avec les photos de l'accueil qui défilent */
+  .liens a.carte-monde { display: block; padding: 0; overflow: hidden; }
+  .carte-monde .ligne { display: flex; align-items: center; gap: .9rem; min-height: 60px; padding: .9rem 1.25rem; }
+  .vitrine { display: block; position: relative; aspect-ratio: 16 / 7; overflow: hidden; background: var(--doux); }
+  .vitrine img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; scale: 1.04; transition: opacity 1.4s ease, scale 7s linear; }
+  .vitrine img.vu { opacity: 1; scale: 1.14; }
+  .vitrine::after { content: ""; position: absolute; inset: auto 0 0; height: 40%; background: linear-gradient(transparent, rgba(0,0,0,.18)); pointer-events: none; }
+  .carte-monde:hover .vitrine img.vu { scale: 1.2; }
+
+  /* Halo de lumière derrière la fleur, couleur du ciel du moment */
+  main::before {
+    content: ""; position: absolute; left: 50%; top: 0; z-index: -1; pointer-events: none;
+    width: min(620px, 100vw); aspect-ratio: 1; translate: -50% -22%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--doux) 30%, transparent), transparent);
+    transition: background 1.2s ease;
+  }
+  [data-moment="nuit"] main::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--doux) 16%, transparent), transparent); }
+  .bio .salut { display: block; font-family: "Young Serif", Georgia, serif; font-size: 1.5rem; line-height: 1.2; color: var(--blanc); margin-bottom: .2rem; }
   /* Lien mis en avant : un reflet passe dessus et l'icône se dandine de temps en temps */
   .liens li.avant a { position: relative; overflow: hidden; box-shadow: 0 4px 0 var(--fonce), 0 0 0 3px color-mix(in srgb, var(--blanc) 45%, transparent); }
   .liens li.avant a::after { content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -183,7 +222,7 @@
   @keyframes dandine { 0%, 60%, 100% { transform: none; } 66% { transform: rotate(-14deg) scale(1.12); } 74% { transform: rotate(12deg) scale(1.12); } 82% { transform: none; } }
   @media (prefers-reduced-motion: reduce) { .liens li.avant a::after, .liens li.avant svg { animation: none; } }
 
-  .partage { display: flex; gap: .75rem; margin-top: 1.25rem; animation: apparait .6s ease 2.9s both; }
+  .partage { display: flex; gap: .75rem; margin-top: 1.25rem; animation: apparait .6s ease 1.2s both; }
   .petit-btn {
     display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem 1.1rem;
     border-radius: 999px; border: 2px solid color-mix(in srgb, var(--blanc) 55%, transparent);
@@ -195,7 +234,7 @@
   /* ---------- Livre d'or ---------- */
   .evenement {
     display: flex; align-items: center; gap: .75rem; width: 100%; margin: 0; padding: .8rem 1rem; border-radius: 16px;
-    background: var(--doux); color: var(--btn-texte); text-decoration: none; text-align: left; animation: apparait .6s ease 2.3s both;
+    background: var(--doux); color: var(--btn-texte); text-decoration: none; text-align: left; animation: apparait .6s ease .55s both;
   }
   .evenement .cal { flex: none; width: 46px; border-radius: 10px; background: var(--blanc); text-align: center; line-height: 1.1; padding: 4px 0; box-shadow: 0 2px 0 var(--fonce); }
   .evenement .cal b { display: block; font-size: 1.25rem; }
@@ -207,7 +246,7 @@
   .lecteur {
     display: flex; align-items: center; gap: .85rem; width: 100%; margin: 0; padding: .7rem 1rem .7rem .7rem;
     background: var(--blanc); color: var(--btn-texte); border-radius: 16px; box-shadow: 0 4px 0 var(--fonce); text-align: left;
-    animation: apparait .6s ease 2.35s both;
+    animation: apparait .6s ease .6s both;
   }
   .lecteur .lire { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--btn-texte); color: var(--blanc); display: grid; place-items: center; cursor: pointer; transition: background 1.2s; }
   .lecteur .lire svg { width: 20px; height: 20px; fill: currentColor; }
@@ -325,6 +364,15 @@
   }
   .toast.vu { opacity: 1; translate: -50% -8px; }
 
+  /* Ordinateur : la colonne prend un peu plus d'ampleur */
+  @media (min-width: 900px) and (min-height: 700px) {
+    main, .livre { max-width: 480px; }
+    main { padding-top: clamp(2.5rem, 7vh, 4.5rem); }
+    .motif { width: 220px; }
+    h1 { font-size: 3.4rem; }
+    .liens a { min-height: 66px; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .nervure { stroke-dashoffset: 0; }
@@ -336,7 +384,7 @@
 <div class="bulles" id="bulles" aria-hidden="true"></div>
 
 <div class="haut">
-  <span class="pastille" id="heure" aria-live="off">🕐 --:--</span>
+  <span class="pastille" id="heure" aria-live="off">--:--</span>
   <button class="pastille bascule-moment" id="bascule-moment" type="button"></button>
   <span class="pastille" id="meteo" hidden></span>
 </div>
@@ -404,9 +452,12 @@
       </a>
     </li>
     <li id="lien-monde">
-      <a href="./">
+      <a href="./" class="carte-monde">
+        <span class="vitrine" id="vitrine" aria-hidden="true" hidden></span>
+        <span class="ligne">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2c1.2 0 2.6 2 3.3 5H8.7C9.4 6 10.8 4 12 4Zm-3.9 1A13 13 0 0 0 6.7 9H4.9a8 8 0 0 1 3.2-4Zm7.8 0a8 8 0 0 1 3.2 4h-1.8a13 13 0 0 0-1.4-4ZM4.3 11h2.2a16 16 0 0 0 0 2H4.3a8 8 0 0 1 0-2Zm4.2 0h7a14 14 0 0 1 0 2h-7a14 14 0 0 1 0-2Zm9 0h2.2a8 8 0 0 1 0 2h-2.2a16 16 0 0 0 0-2ZM4.9 15h1.8a13 13 0 0 0 1.4 4 8 8 0 0 1-3.2-4Zm3.8 0h6.6c-.7 3-2.1 5-3.3 5s-2.6-2-3.3-5Zm8.6 0h1.8a8 8 0 0 1-3.2 4 13 13 0 0 0 1.4-4Z"/></svg>
         <span class="txt"><span data-t="monde">Découvrir mon monde</span><small data-t="mondeSous">Une balade animée à travers Tahiti</small></span>
+        </span>
       </a>
     </li>
   </ul>
@@ -425,7 +476,7 @@
   </div>
 </main>
 
-<section class="livre" aria-labelledby="titre-livre">
+<section class="livre" id="livre" aria-labelledby="titre-livre">
   <h2 id="titre-livre" data-t="loTitre">Livre d'or</h2>
   <p data-t="loIntro">Laisse-moi un petit mot, je le lis toujours.</p>
   <form class="form" id="form-livre" novalidate>
@@ -477,7 +528,7 @@
 <dialog id="fenetre-qr" aria-labelledby="qr-titre">
   <h2 id="qr-titre" data-t="qrTitre">Scanne-moi</h2>
   <div id="qr"></div>
-  <p>landrypf.com/bio</p>
+  <p>landrypf.com/liens</p>
   <button type="button" id="qr-fermer" data-t="fermer">Fermer</button>
 </dialog>
 
@@ -492,7 +543,7 @@
   const CONFIG = {
     // Ton ID Discord perso, pour afficher ta musique Spotify via Lanyard (voir LISEZMOI)
     discordUtilisateurId: '',
-    adresse: 'https://landrypf.com/bio'
+    adresse: 'https://landrypf.com/liens'
   };
 
   /* ================= TEXTES (fr / reo tahiti / en) ================= */
@@ -574,6 +625,15 @@
     clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('vu'), 2200);
   };
   const echappe = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* Icônes de la barre du haut (Lucide, licence ISC) */
+  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const ICO = {
+    horloge: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+    lune: svg('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'),
+    soleil: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'),
+    thermo: svg('<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>'),
+    vagues: svg('<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/>')
+  };
 
   /* ---------- Motif : construction ---------- */
   const NS = 'http://www.w3.org/2000/svg';
@@ -581,21 +641,21 @@
   for (let i = 0; i < 8; i++) {
     const g = el('g', { transform: `rotate(${i * 45} 200 200)` });
     const u = el('use', { href: '#feuille', class: 'feuille' });
-    u.style.animationDelay = (0.15 + i * 0.12) + 's';
+    u.style.animationDelay = (0.05 + i * 0.06) + 's';
     g.appendChild(u); $('#feuilles').appendChild(g);
     const n = el('path', { d: 'M200 62 L200 176', class: 'nervure', transform: `rotate(${i * 45} 200 200)` });
-    n.style.animationDelay = (0.6 + i * 0.12) + 's';
+    n.style.animationDelay = (0.3 + i * 0.06) + 's';
     $('#nervures').appendChild(n);
   }
   for (let i = 0; i < 7; i++) {
     const g = el('g', { transform: `rotate(${(i * 360 / 7).toFixed(2)} 200 200)` });
     const u = el('use', { href: '#petale', class: 'petale' });
-    u.style.animationDelay = (1.6 + i * 0.06) + 's';
+    u.style.animationDelay = (0.9 + i * 0.04) + 's';
     g.appendChild(u); $('#petales').appendChild(g);
   }
   const nom = $('#nom'); const texteNom = nom.textContent;
   nom.setAttribute('aria-label', texteNom);
-  nom.innerHTML = [...texteNom].map((c, i) => `<span class="saut" aria-hidden="true" style="animation-delay:${(1.9 + i * 0.05).toFixed(2)}s">${c}</span>`).join('');
+  nom.innerHTML = [...texteNom].map((c, i) => `<span class="saut" aria-hidden="true" style="animation-delay:${(0.35 + i * 0.04).toFixed(2)}s">${c}</span>`).join('');
   nom.dataset.saut = '';   // les lettres sautent au passage de la souris ou du doigt (effets.js)
 
   /* ---------- Heure de Tahiti + jour/nuit ---------- */
@@ -630,11 +690,10 @@
     const moment = ['jour', 'nuit', 'lever', 'coucher'].includes(forcer) ? forcer : (choixVisiteur || auto);
     document.documentElement.dataset.moment = moment;
     document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--fond').trim() || COULEUR_BARRE[moment];
-    const ico = { jour: '☀️', lever: '🌅', coucher: '🌇', nuit: '🌙' }[moment];
-    $('#heure').textContent = `${ico} ${String(h).padStart(2, '0')}:${m} ${t('aTahiti')}`;
+    $('#heure').innerHTML = `${ICO.horloge}<span>${String(h).padStart(2, '0')}:${m} ${echappe(t('aTahiti'))}</span>`;
     // Le bouton propose l'inverse : la nuit si c'est le jour, et le jour si c'est la nuit
     const versNuit = moment !== 'nuit', b = $('#bascule-moment');
-    b.textContent = versNuit ? '🌙' : '☀️';
+    b.innerHTML = versNuit ? ICO.lune : ICO.soleil;
     b.setAttribute('aria-label', versNuit ? 'Passer en mode nuit' : 'Passer en mode jour');
     b.title = b.getAttribute('aria-label');
   };
@@ -666,6 +725,9 @@
     L = TEXTES[l] ? l : 'fr';
     document.documentElement.lang = L;
     document.querySelectorAll('[data-t]').forEach(n => { const v = t(n.dataset.t); if (v) n.textContent = v; });
+    // « Ia ora na ! » en grand, dans la police du nom (et le I ne se confond plus avec un l)
+    const bio = $('.bio'), salut = bio.textContent.match(/^(Ia ora na\s?!)\s*([\s\S]*)$/);
+    if (salut) bio.innerHTML = `<span class="salut">${echappe(salut[1])}</span>${echappe(salut[2])}`;
     document.querySelectorAll('[data-langue]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.langue === L)));
     window.menuLangue && window.menuLangue(L);
     stock.ecrire('langue', L);
@@ -712,13 +774,14 @@
         fetch('https://api.open-meteo.com/v1/forecast?latitude=-17.54&longitude=-149.57&current=temperature_2m,weather_code,is_day&timezone=Pacific%2FTahiti').then(r => r.json()),
         fetch('https://marine-api.open-meteo.com/v1/marine?latitude=-17.70&longitude=-149.62&current=wave_height').then(r => r.json()).catch(() => null)
       ]);
-      const c = m.current, code = c.weather_code;
-      const ciel = code === 0 ? (c.is_day ? '☀️' : '🌙') : code <= 2 ? (c.is_day ? '🌤️' : '🌙') : code === 3 ? '☁️' : code <= 48 ? '🌫️'
-        : code <= 67 ? '🌧️' : code <= 77 ? '🌨️' : code <= 82 ? '🌦️' : '⛈️';
-      let texte = `${ciel} ${Math.round(c.temperature_2m)}°`;
+      const c = m.current;
+      let texte = `${Math.round(c.temperature_2m)}°`, html = `${ICO.thermo}<span>${texte}</span>`;
       const vague = h && h.current && h.current.wave_height;
-      if (vague != null) texte += ` · 🌊 ${vague.toLocaleString(L === 'en' ? 'en-US' : 'fr-FR', { maximumFractionDigits: 1 })} m`;
-      const el = $('#meteo'); el.textContent = texte; el.title = t('meteo'); el.setAttribute('aria-label', t('meteo') + ' : ' + texte); el.hidden = false;
+      if (vague != null) {
+        const v = `${vague.toLocaleString(L === 'en' ? 'en-US' : 'fr-FR', { maximumFractionDigits: 1 })} m`;
+        texte += ` · houle ${v}`; html += `<span class="sep" aria-hidden="true">·</span>${ICO.vagues}<span>${v}</span>`;
+      }
+      const el = $('#meteo'); el.innerHTML = html; el.title = t('meteo'); el.setAttribute('role', 'img'); el.setAttribute('aria-label', t('meteo') + ' : ' + texte); el.hidden = false;
     } catch {}
   };
 
@@ -814,14 +877,17 @@
     try {
       const d = await api('/api/infos');
       compte = d.mauruuru || 0;
-      document.documentElement.dataset.palette = d.palette || 'auto';
+      const h = document.documentElement;
+      h.dataset.palette = d.palette || 'auto';
       majHeure();
-      $('main').classList.toggle('liens-d-abord', d.disposition === 'liens');
+      h.classList.toggle('liens-d-abord', d.disposition === 'liens');
+      h.classList.toggle('sans-livre', d.livre === false);
+      h.classList.toggle('sans-contact', d.contact === false);
+      h.classList.remove('attente');
+      stock.ecrire('bio-reglages', JSON.stringify({ palette: d.palette, disposition: d.disposition, livre: d.livre, contact: d.contact }));
       const phrase = d.statuts && d.statuts.length ? d.statuts[Math.floor(Math.random() * d.statuts.length)] : d.statut;
       if (phrase) { $('#statut-texte').textContent = phrase; $('#statut').hidden = false; }
       if (d.evenement) afficherEvenement(d.evenement);
-      if (d.livre === false) $('#form-livre').closest('section').hidden = true;
-      if (d.contact === false) $('#contact').hidden = true;
       if (d.musique) afficherLecteur(d.musique);
       if (d.live) {
         const a = $('#direct'); $('#direct-texte').textContent = d.live.texte;
@@ -830,6 +896,7 @@
       }
       if (d.blocs && d.blocs.length) afficherBlocs(d.blocs);
     } catch {
+      document.documentElement.classList.remove('attente');
       demo = true;
       compte = +(stock.lire('demo-compte') || 128);
       $('#statut-texte').textContent = 'Je prépare une nouvelle page pour mon site 🌴';
@@ -903,10 +970,35 @@
     if (cascadeLancee) return; cascadeLancee = true;
     const ul = $('#liste-liens');
     [...ul.children].forEach((li, i) => li.style.setProperty('--i', i));
-    ul.style.setProperty('--d0', Math.max(0, 2.45 - performance.now() / 1000).toFixed(2) + 's');
+    ul.style.setProperty('--d0', Math.max(0, 0.65 - performance.now() / 1000).toFixed(2) + 's');
     ul.classList.add('pret');
   };
   setTimeout(lancerCascade, 6000); // filet de sécurité si le serveur ne répond pas
+
+  /* ---------- Vitrine « Découvrir mon monde » : les photos de l'accueil (choisies dans l'admin) ---------- */
+  const chargerVitrine = async () => {
+    try {
+      const { photos = {}, cadres = {} } = await api('/api/photos-accueil');
+      const cles = ['c1', 'c2', 'c3', 'p3', 'c4'].filter(k => photos[k]).slice(0, 4);
+      if (!cles.length) return;
+      const v = $('#vitrine'), calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const imgs = cles.map((k, i) => {
+        const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = photos[k];
+        const c = cadres[k]; if (c) img.style.objectPosition = `${c.x}% ${c.y}%`;   // le cadrage choisi dans l'admin
+        if (i) img.loading = 'lazy';
+        v.appendChild(img); return img;
+      });
+      imgs[0].addEventListener('load', () => { v.hidden = false; requestAnimationFrame(() => imgs[0].classList.add('vu')); }, { once: true });
+      if (calme || imgs.length < 2) return;
+      let n = 0;
+      setInterval(() => {
+        if (document.hidden) return;
+        const suiv = imgs[(n + 1) % imgs.length];
+        if (!suiv.complete) return;            // on attend que la photo suivante soit prête
+        imgs[n].classList.remove('vu'); n = (n + 1) % imgs.length; suiv.classList.add('vu');
+      }, 4500);
+    } catch { /* hors ligne : la carte reste simple */ }
+  };
 
   /* ---------- Spotify via Lanyard ---------- */
   const chargerMusique = async () => {
@@ -1017,7 +1109,7 @@
   const langueNav = (navigator.language || 'fr').slice(0, 2);
   langue(stock.lire('langue') || (langueNav === 'en' ? 'en' : 'fr'));
   setInterval(majHeure, 30000);
-  chargerInfos(); chargerLiens(); chargerMots(); chargerMusique(); chargerMeteo();
+  chargerInfos(); chargerLiens(); chargerMots(); chargerMusique(); chargerMeteo(); chargerVitrine();
   setInterval(chargerMusique, 30000);
 }
 </script>

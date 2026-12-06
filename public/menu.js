@@ -1,20 +1,23 @@
 /* Menu "Tire-moi" : un bout de tissu tifaifai qui pend en haut de l'écran et se déroule. */
 (() => {
   const T = {
-    fr: { menu: 'Menu', accueil: 'Accueil', galerie: 'Galerie', album: 'Album 🔒', liens: 'Mes liens' },
-    en: { menu: 'Menu', accueil: 'Home', galerie: 'Gallery', album: 'Album 🔒', liens: 'My links' },
-    ty: { menu: 'Menu', accueil: 'Fare', galerie: 'Galerie', album: 'Album 🔒', liens: 'Mes liens' }
+    fr: { menu: 'Menu', fermer: 'Fermer', accueil: 'Accueil', galerie: 'Galerie', album: 'Album', liens: 'Mes liens', prive: 'privé' },
+    en: { menu: 'Menu', fermer: 'Close', accueil: 'Home', galerie: 'Gallery', album: 'Album', liens: 'My links', prive: 'private' },
+    ty: { menu: 'Menu', fermer: 'Opani', accueil: 'Fare', galerie: 'Galerie', album: 'Album', liens: 'Mes liens', prive: 'privé' }
   };
   const pages = [
     { cle: 'accueil', href: '/' },
     { cle: 'galerie', href: '/galerie' },
     { cle: 'album', href: '/album' },
-    { cle: 'liens', href: '/bio' }
+    { cle: 'liens', href: '/liens' }
   ];
-  const ici = /bio/.test(location.pathname) ? 'liens' : /galerie/.test(location.pathname) ? 'galerie' : /album/.test(location.pathname) ? 'album' : /^\/(index(\.html)?)?$/.test(location.pathname) ? 'accueil' : '';
+  const ici = /liens|bio/.test(location.pathname) ? 'liens' : /galerie/.test(location.pathname) ? 'galerie' : /album/.test(location.pathname) ? 'album' : /^\/(index(\.html)?)?$/.test(location.pathname) ? 'accueil' : '';
 
   const css = `
-  .tire{position:fixed;top:0;right:max(14px,3vw);z-index:100;font:600 15px/1.2 "Instrument Sans",system-ui,sans-serif;filter:drop-shadow(0 6px 10px rgba(0,0,0,.22))}
+  .tire{position:fixed;top:0;right:max(14px,3vw);z-index:100;font:600 15px/1.2 "Instrument Sans",system-ui,sans-serif;filter:drop-shadow(0 6px 10px rgba(0,0,0,.22));transition:transform .45s cubic-bezier(.3,1.2,.5,1)}
+  /* En descendant, le tissu remonte et ne laisse dépasser que son bord dentelé ; il redescend dès qu'on remonte */
+  .tire.range:not(.ouvert):not(:focus-within){transform:translateY(calc(-100% + 16px))}
+  .tire.range:not(.ouvert):not(:focus-within):hover{transform:none}
   .tire-tissu{position:relative;width:118px;background:var(--menu-fond,#fff);color:var(--menu-texte,#B3212E);padding:12px 0 22px;transform-origin:50% 0;
     -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
             mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
@@ -27,10 +30,12 @@
   .tire-liste a:focus-visible,.tire button:focus-visible{outline:3px solid currentColor;outline-offset:-4px}
   .tire button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:48px;cursor:pointer;border-radius:8px}
   .tire .fleche{width:14px;height:14px;transition:transform .35s}
+  .tire-liste .cadenas{width:13px;height:13px;margin-left:5px;flex:none;opacity:.75}
+  @media (max-width:640px){.tire{font-size:14px}.tire-tissu{width:100px;padding:9px 0 19px}.tire button{min-height:44px}.tire-liste{padding-left:8px;padding-right:8px}}
   .tire.ouvert .fleche{transform:rotate(180deg)}
   @keyframes tire-balance{0%{transform:rotate(0)}30%{transform:rotate(5deg)}60%{transform:rotate(-3deg)}85%{transform:rotate(1deg)}100%{transform:rotate(0)}}
   .tire.bouge .tire-tissu{animation:tire-balance .8s ease}
-  @media (prefers-reduced-motion:reduce){.tire-liste,.tire .fleche{transition:none}.tire.bouge .tire-tissu{animation:none}}
+  @media (prefers-reduced-motion:reduce){.tire,.tire-liste,.tire .fleche{transition:none}.tire.bouge .tire-tissu{animation:none}}
   `;
   const style = document.createElement('style');
   style.textContent = css;
@@ -54,12 +59,29 @@
   const bouton = nav.querySelector('button');
   const liens = nav.querySelectorAll('.tire-liste a');
   const balance = () => { nav.classList.remove('bouge'); void nav.offsetWidth; nav.classList.add('bouge'); };
+  let texte = T.fr;
+  const majLabel = () => { nav.querySelector('.tire-label').textContent = nav.classList.contains('ouvert') ? texte.fermer : texte.menu; };
   const ouvrir = (oui) => {
     nav.classList.toggle('ouvert', oui);
+    if (oui) nav.classList.remove('range');
+    document.documentElement.classList.toggle('menu-ouvert', oui);   // les pages peuvent s'écarter du menu ouvert (ligne du va'a)
     bouton.setAttribute('aria-expanded', String(oui));
     liens.forEach(a => a.tabIndex = oui ? 0 : -1);
+    majLabel();
     balance();
   };
+
+  // Le tissu se range quand on descend (on regarde la page) et revient dès qu'on remonte
+  let dernierY = scrollY, cumul = 0;
+  addEventListener('scroll', () => {
+    const y = scrollY, d = y - dernierY; dernierY = y;
+    if (nav.classList.contains('ouvert')) return;
+    cumul = (Math.sign(d) === Math.sign(cumul)) ? cumul + d : d;   // on additionne les petits mouvements dans le même sens
+    if (y < 80 || cumul < -24) nav.classList.remove('range');
+    else if (cumul > 48) nav.classList.add('range');
+  }, { passive: true });
+  // Au doigt, toucher le bord qui dépasse fait redescendre le menu
+  nav.addEventListener('click', () => { if (nav.classList.contains('range')) { nav.classList.remove('range'); cumul = 0; } }, true);
   liens.forEach(a => a.tabIndex = -1);
   bouton.addEventListener('click', () => ouvrir(!nav.classList.contains('ouvert')));
   document.addEventListener('click', e => { if (!nav.contains(e.target) && nav.classList.contains('ouvert')) ouvrir(false); });
@@ -68,10 +90,15 @@
   // Petit balancement pour se faire remarquer, une fois
   setTimeout(balance, 3800);
 
+  // Cadenas de l'album privé (Lucide, licence ISC)
+  const CADENAS = '<svg class="cadenas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
   const langue = (l) => {
-    const t = T[l] || T.fr;
-    nav.querySelector('.tire-label').textContent = t.menu;
-    liens.forEach(a => a.textContent = t[a.dataset.cle]);
+    texte = T[l] || T.fr;
+    majLabel();
+    liens.forEach(a => {
+      a.textContent = texte[a.dataset.cle];
+      if (a.dataset.cle === 'album') { a.insertAdjacentHTML('beforeend', CADENAS); a.setAttribute('aria-label', `${texte.album} (${texte.prive})`); }
+    });
   };
   langue(document.documentElement.lang || 'fr');
   window.menuLangue = langue;
@@ -81,12 +108,13 @@
   .banniere{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);translate:-50% 0;z-index:95;width:max-content;max-width:min(560px,92vw);
     display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;border-radius:999px;background:#12303A;color:#fff;
     font:600 15px/1.3 "Instrument Sans",system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:banniere-entre .6s cubic-bezier(.2,1.3,.4,1) 1.2s both}
-  .banniere a,.banniere span.txt{color:inherit;text-decoration:none;padding:6px 4px;overflow-wrap:anywhere}
+  .banniere a,.banniere span.txt{color:inherit;text-decoration:none;padding:6px 4px;overflow-wrap:anywhere;text-wrap:balance}
   .banniere a{text-decoration:underline;text-underline-offset:3px}
   .banniere button{all:unset;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;font-size:18px;line-height:1}
   .banniere button:hover{background:rgba(255,255,255,.15)}
   .banniere a:focus-visible,.banniere button:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:999px}
   @keyframes banniere-entre{from{translate:-50% 140%;opacity:0}}
+  @media (max-width:640px){body:has(.son-btn) .banniere{left:calc(50% + 29px);max-width:calc(100vw - 86px)}}
   @media (prefers-reduced-motion:reduce){.banniere{animation:none}}`;
   /* Thème saisonnier (réglé dans l'admin, ou automatique selon la date) */
   const THEMES = {
