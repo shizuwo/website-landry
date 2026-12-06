@@ -14,14 +14,15 @@ const RESERVES = new Set(['404', 'cadre', 'qr', 'effets', 'envoi', 'admin-sw', '
   'icone-192', 'icone-512', 'monde', 'robots', 'sitemap', 'commun', 'album', 'mentions', 'plongee', 'jeu', 'especes']);
 const ICONES = new Set(['instagram', 'tiktok', 'youtube', 'facebook', 'snapchat', 'spotify', 'x', 'whatsapp', 'email', 'boutique', 'monde', 'lien']);
 const EMPLACEMENTS = new Set(['p1', 'p2', 'p3', 'c1', 'c2', 'c3', 'c4', 'c5']);
-// Numéro de version affiché dans l'admin (augmenté à chaque mise à jour)
-const VERSION = 'v24';
+// Le numéro de version de l'admin vient tout seul de GitHub (dernière PR fusionnée) ; celui-ci ne sert que si GitHub ne répond pas
+const VERSION = '';
 const DEPOT = 'shizuwo/website-landry';
 const TAILLE_MAX = 100 * 1024 * 1024; // 100 Mo par fichier
 const STOCKAGE_MAX = 10 * 1000 ** 3;    // 10 Go (offre gratuite R2)
 const STOCKAGE_LIMITE = STOCKAGE_MAX - 50 * 1000 ** 2; // on bloque un peu avant, par sécurité
 // Pages du menu déroulant (ordre par défaut) ; l'admin choisit l'ordre et celles qu'on affiche
 const PAGES_MENU = ['accueil', 'galerie', 'plongee', 'jeu', 'album', 'liens'];
+const MILIEUX = ['ocean', 'lagon', 'derivante'];
 const lireMenu = (v) => {
   const l = lireJSON(v, []), vus = new Set();
   const ok = (Array.isArray(l) ? l : []).filter(x => x && PAGES_MENU.includes(x.cle) && !vus.has(x.cle) && vus.add(x.cle)).map(x => ({ cle: x.cle, visible: x.visible !== false }));
@@ -220,7 +221,8 @@ function lireCadre(v) {
 const urlFichier = (f) => `/f/${f.id}/${encodeURIComponent(f.nom)}${f.taille && String(f.type || '').startsWith('image/') ? '?v=' + f.taille : ''}`;
 const urlCourte = (f) => `/f/${f.id}`;
 const actif = (v, defaut = true) => (v === null || v === undefined || v === '' ? defaut : v === '1');
-const stockageUtilise = async (env) => (await env.DB.prepare('SELECT (SELECT COALESCE(SUM(taille), 0) FROM fichiers) + (SELECT COALESCE(SUM(f.taille), 0) FROM transfert_fichiers f JOIN transferts t ON t.id = f.transfert WHERE t.vide = 0) AS t').first('t')) || 0;
+// La corbeille compte : ses fichiers sont encore dans le stockage pendant 30 jours
+const stockageUtilise = async (env) => { await assurerTables(env); return (await env.DB.prepare('SELECT (SELECT COALESCE(SUM(taille), 0) FROM fichiers) + (SELECT COALESCE(SUM(taille), 0) FROM corbeille_fichiers) + (SELECT COALESCE(SUM(f.taille), 0) FROM transfert_fichiers f JOIN transferts t ON t.id = f.transfert WHERE t.vide = 0) AS t').first('t')) || 0; };
 const fichierPublic = (f, now = Date.now()) => f && !f.mdp && (!f.expire || f.expire > now);
 
 /* ================= Public ================= */
@@ -444,6 +446,13 @@ async function servirFichier(request, env, ctx, id) {
     if (!(await mdpCorrect(mdp, f.mdp))) return formulaire('Mot de passe incorrect.');
   }
 
+  // Lien ouvert dans le navigateur : une vraie page (aperçu + Télécharger + Plein écran) plutôt que le fichier brut.
+  // Les <img>, <video>, ?raw et ?dl reçoivent toujours le fichier lui-même.
+  const params = new URL(request.url).searchParams, dest = request.headers.get('sec-fetch-dest');
+  const navigation = request.method === 'GET' && !protege && !params.has('raw') && !params.has('dl')
+    && (dest === 'document' || (!dest && (request.headers.get('accept') || '').includes('text/html')));
+  if (navigation) return await apercuFichier(request, env, f);
+
   const avecPlage = !protege && request.headers.has('range');
   const obj = await env.FICHIERS.get(f.cle, avecPlage ? { range: request.headers } : undefined);
   if (!obj) return pageSimple('Introuvable', '<p>Ce fichier a disparu du stockage.</p>', 404);
@@ -453,7 +462,7 @@ async function servirFichier(request, env, ctx, id) {
   h.set('content-type', f.type || 'application/octet-stream');
   h.set('etag', obj.httpEtag);
   h.set('accept-ranges', protege ? 'none' : 'bytes');
-  h.set('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.nom)}`);
+  h.set('content-disposition', `${params.has('dl') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(f.nom)}`);
   h.set('x-content-type-options', 'nosniff');
   h.set('cache-control', protege || f.expire || f.album ? 'private, no-store' : 'public, max-age=3600');
   if (f.type === 'text/html' || f.type === 'image/svg+xml') h.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
@@ -472,6 +481,27 @@ async function servirFichier(request, env, ctx, id) {
     ctx.waitUntil(compterTelechargement(env, id));
   }
   return new Response(request.method === 'HEAD' ? null : obj.body, { status, headers: h });
+}
+async function apercuFichier(request, env, f) {
+  const u = new URL(request.url), brut = u.pathname + '?raw', dl = u.pathname + '?dl=1';
+  const t = String(f.type || ''), nom = echappe(f.nom);
+  const media = t.startsWith('image/') ? `<a href="${brut}" aria-label="Voir ${nom} en plein écran"><img class="apercu" src="${brut}" alt="${echappe(f.legende || f.nom)}"></a>`
+    : t.startsWith('video/') ? `<video class="apercu" controls playsinline preload="metadata" src="${brut}"></video>`
+    : t.startsWith('audio/') ? `<audio class="apercu son" controls preload="metadata" src="${brut}"></audio>`
+    : `<div class="apercu icone" aria-hidden="true">${t === 'application/pdf' ? '📕' : t.startsWith('text/') ? '📝' : /zip|compress|rar|7z/.test(t) ? '🗜️' : '📄'}</div>`;
+  const genre = t.startsWith('image/') ? 'une photo' : t.startsWith('video/') ? 'une vidéo' : t.startsWith('audio/') ? 'un son' : 'un fichier';
+  const infos = [tailleLisible(f.taille), 'envoyé le ' + new Date(f.cree).toLocaleDateString('fr-FR', { timeZone: 'Pacific/Tahiti', day: 'numeric', month: 'long', year: 'numeric' })];
+  if (f.expire) infos.push('disponible jusqu\'au ' + dateFrLong(f.expire));
+  // Aperçu dans WhatsApp, Messenger… : seulement pour les photos publiques
+  const og = t.startsWith('image/') && !f.album && !f.expire ? `<meta property="og:title" content="${nom}"><meta property="og:image" content="${echappe(u.origin + brut)}"><meta name="twitter:card" content="summary_large_image">` : '';
+  const style = `<style>main{max-width:760px}.apercu{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:10px;background:#14261F;margin:0 0 16px}
+    a:has(>img.apercu){display:block;cursor:zoom-in}.apercu.son{background:none;max-height:none}.apercu.icone{display:grid;place-items:center;height:180px;font-size:4.5rem;background:#F3EFE4}
+    .actions{display:flex;flex-wrap:wrap;gap:10px}.actions .btn{flex:1 1 200px}.actions .btn.clair{background:#F3EFE4;color:#14261F}</style>`;
+  const contenu = `<div class="signe"><span class="fleur" aria-hidden="true">🌺</span><span><b>Landry</b> t'a partagé ${genre}</span></div>
+    <h1>${nom}</h1><p class="doux">${infos.join(' · ')}</p>
+    ${media}
+    <div class="actions"><a class="btn" href="${dl}" download>⬇ Télécharger</a><a class="btn clair" href="${brut}">⛶ Plein écran (fichier brut)</a></div>`;
+  return pageOutil(f.nom, contenu, 200, {}, await couleursSite(env), og + style);
 }
 const compterTelechargement = (env, id) => Promise.all([
   env.DB.prepare('UPDATE fichiers SET telechargements = telechargements + 1 WHERE id = ?').bind(id).run().catch(() => {}),
@@ -535,6 +565,9 @@ async function nettoyerExpires(env) {
   // Corbeille : 30 jours, puis suppression définitive ; les fiches terminées disparaissent aussi après 30 jours
   const { results: vieux } = await env.DB.prepare('SELECT id FROM transferts WHERE (supprime IS NOT NULL AND supprime <= ?) OR (vide = 1 AND supprime IS NULL AND COALESCE(fini, expire, cree) <= ?)').bind(now - 30 * 864e5, now - 30 * 864e5).all();
   for (const t of vieux) await effacerTransfert(env, t.id);
+  await assurerTables(env);
+  const { results: fichiersVieux } = await env.DB.prepare('SELECT id FROM corbeille_fichiers WHERE supprime <= ?').bind(now - 30 * 864e5).all();
+  for (let i = 0; i < fichiersVieux.length; i += 50) await effacerFichiersCorbeille(env, fichiersVieux.slice(i, i + 50).map(f => f.id));
   await env.DB.prepare('DELETE FROM notes WHERE (supprime IS NOT NULL AND supprime <= ?) OR (expire IS NOT NULL AND expire <= ?) OR (lu IS NOT NULL AND lu <= ?)').bind(now - 30 * 864e5, now - 30 * 864e5, now - 30 * 864e5).run();
   // Envois en morceaux abandonnés depuis plus de 2 jours
   const { results: abandons } = await env.DB.prepare('SELECT id, cle, upload_id FROM transfert_fichiers WHERE en_cours = 1 AND cree <= ?').bind(now - 2 * 864e5).all();
@@ -983,20 +1016,30 @@ async function signatureEtat(env) {
 
 /* ================= Mises à jour disponibles (PR ouvertes sur GitHub) ================= */
 
-async function misesAJour(frais = false) {
-  const url = `https://api.github.com/repos/${DEPOT}/pulls?state=open&base=main&sort=created&direction=desc`;
+async function lireGitHub(url, frais) {
   const cache = typeof caches !== 'undefined' ? caches.default : null, cle = new Request(url);
   let r = !frais && cache && await cache.match(cle);
   if (!r) {
-    try {
-      r = await fetch(url, { headers: { 'user-agent': 'landrypf-admin', accept: 'application/vnd.github+json' } });
-    } catch { return json({ erreur: 'GitHub injoignable' }, { status: 502 }); }
-    if (!r.ok) return json({ erreur: 'GitHub a répondu ' + r.status }, { status: 502 });
+    r = await fetch(url, { headers: { 'user-agent': 'landrypf-admin', accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error('GitHub a répondu ' + r.status);
     r = new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });   // 1 minute
     if (cache) await cache.put(cle, r.clone());
   }
-  const prs = await r.json();
-  return json({ prs: prs.map(p => ({ numero: p.number, titre: p.title, url: p.html_url, date: Date.parse(p.created_at),
+  return r.json();
+}
+async function misesAJour(env, frais = false) {
+  let prs, fermees = [];
+  try {
+    [prs, fermees] = await Promise.all([
+      lireGitHub(`https://api.github.com/repos/${DEPOT}/pulls?state=open&base=main&sort=created&direction=desc`, frais),
+      lireGitHub(`https://api.github.com/repos/${DEPOT}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=30`, frais).catch(() => [])
+    ]);
+  } catch (e) { return json({ erreur: e.message || 'GitHub injoignable' }, { status: 502 }); }
+  // Numéro de version = la dernière mise à jour installée (PR fusionnée) avant la mise en ligne actuelle
+  const enLigne = env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.timestamp ? Date.parse(env.CF_VERSION_METADATA.timestamp) : Date.now();
+  const derniere = fermees.filter(p => p.merged_at && Date.parse(p.merged_at) <= enLigne + 600e3)
+    .sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at))[0];
+  return json({ version: derniere ? { numero: derniere.number, titre: derniere.title, date: Date.parse(derniere.merged_at) } : null, prs: prs.map(p => ({ numero: p.number, titre: p.title, url: p.html_url, date: Date.parse(p.created_at),
     apercu: `https://${String(p.head && p.head.ref || '').toLowerCase().replace(/[^a-z0-9-]/g, '-')}-website-landry.contactlandry987.workers.dev` })) });
 }
 
@@ -1053,9 +1096,10 @@ async function adminLire(env) {
   ]);
   const { results: blocs } = await DB.prepare('SELECT id, url, type, ref, ordre, actif FROM blocs ORDER BY ordre, id').all();
   await assurerTables(env);
-  const [{ results: plongees }, { results: scores }] = await Promise.all([
+  const [{ results: plongees }, { results: scores }, { results: fichiersCorbeille }] = await Promise.all([
     DB.prepare('SELECT * FROM plongees ORDER BY jour DESC, id DESC').all(),
-    DB.prepare('SELECT id, pseudo, score, cree FROM scores ORDER BY score DESC, cree ASC LIMIT 50').all()
+    DB.prepare('SELECT id, pseudo, score, cree FROM scores ORDER BY score DESC, cree ASC LIMIT 50').all(),
+    DB.prepare('SELECT id, nom, type, taille, supprime FROM corbeille_fichiers ORDER BY supprime DESC').all()
   ]);
   const r = Object.fromEntries(reglages.results.map(x => [x.cle, x.valeur]));
   const photos = {};
@@ -1074,7 +1118,8 @@ async function adminLire(env) {
     stockage_utilise: fichiers.results.reduce((a, f) => a + f.taille, 0) + transferts.results.filter(t => !t.vide).reduce((a, t) => a + tFichiers.results.filter(f => f.transfert === t.id).reduce((x, f) => x + f.taille, 0), 0), stockage_max: STOCKAGE_MAX,
     statuts: lireJSON(r.statuts, r.statut ? [r.statut] : []), statut_hasard: actif(r.statut_hasard, false),
     blocs,
-    plongees: plongees.map(p => ({ ...p, especes: lireJSON(p.especes, []), photos: lireJSON(p.photos, []) })), scores,
+    plongees: plongees.map(p => ({ ...p, especes: lireJSON(p.especes, []), photos: lireJSON(p.photos, []), milieu: lireJSON(p.milieu, []),
+      formation: p.formation || '', exercices: lireJSON(p.exercices, []) })), scores, fichiersCorbeille,
     playlist: (() => { const p = lireJSON(r.playlist, null); return Array.isArray(p) ? p : (r.musique_id ? [{ id: r.musique_id, titre: r.musique_titre || '', artiste: r.musique_artiste || '' }] : []); })(),
     live: { actif: actif(r.live_actif, false), lien: r.live_lien || '', texte: r.live_texte || '' },
     theme: r.theme || 'auto', theme_du_jour: themeDuJour(Date.now(), r.anniversaire || ''), anniversaire: r.anniversaire || '', fete_messages: lireJSON(r.fete_messages, {}),
@@ -1450,14 +1495,40 @@ async function adminEcrire(request, env) {
     case 'fichier_bouger':
       await deplacer(DB, 'fichiers', 'WHERE galerie = 1', c.id, c.sens);
       break;
+    // Fichier supprimé : il part 30 jours à la corbeille (sa fiche y est rangée telle quelle, le fichier reste dans R2).
+    // Hors de la table fichiers, il disparaît aussitôt de partout : lien, galerie, album, accueil, carnet.
     case 'fichier_supprimer': {
-      const f = await DB.prepare('SELECT cle FROM fichiers WHERE id = ?').bind(c.id).first();
-      if (f && env.FICHIERS) await env.FICHIERS.delete(f.cle);
+      await assurerTables(env);
+      const f = await DB.prepare('SELECT * FROM fichiers WHERE id = ?').bind(String(c.id)).first();
+      if (!f) break;
+      const { results: regl } = await DB.prepare("SELECT cle, valeur FROM reglages WHERE (cle LIKE 'photo:%' AND valeur = ?) OR cle = ?").bind(f.id, 'cadre:f:' + f.id).all();
       await DB.batch([
-        DB.prepare('DELETE FROM fichiers WHERE id = ?').bind(c.id),
-        DB.prepare("DELETE FROM reglages WHERE cle LIKE 'photo:%' AND valeur = ?").bind(c.id),
-        DB.prepare('DELETE FROM reglages WHERE cle = ?').bind('cadre:f:' + c.id)
+        DB.prepare('INSERT OR REPLACE INTO corbeille_fichiers (id, ligne, reglages, nom, type, taille, supprime) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(f.id, JSON.stringify(f), JSON.stringify(regl), f.nom, f.type, f.taille, Date.now()),
+        DB.prepare('DELETE FROM fichiers WHERE id = ?').bind(f.id),
+        DB.prepare("DELETE FROM reglages WHERE cle LIKE 'photo:%' AND valeur = ?").bind(f.id),
+        DB.prepare('DELETE FROM reglages WHERE cle = ?').bind('cadre:f:' + f.id)
       ]);
+      break;
+    }
+    case 'fichier_restaurer': {
+      await assurerTables(env);
+      const r = await DB.prepare('SELECT ligne, reglages FROM corbeille_fichiers WHERE id = ?').bind(String(c.id)).first();
+      if (!r) return erreur('Ce fichier n\'est plus dans la corbeille.', 404);
+      const f = lireJSON(r.ligne, null);
+      const cols = Object.keys(f || {}).filter(k => /^[a-z_]+$/.test(k));
+      if (!f || !cols.includes('id')) return erreur('Fiche du fichier illisible.');
+      await DB.batch([
+        DB.prepare(`INSERT OR REPLACE INTO fichiers (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).bind(...cols.map(k => f[k])),
+        // Il reprend sa place sur l'accueil, sauf si une autre photo l'a prise entre-temps
+        ...lireJSON(r.reglages, []).map(g => DB.prepare('INSERT OR IGNORE INTO reglages (cle, valeur) VALUES (?, ?)').bind(g.cle, g.valeur)),
+        DB.prepare('DELETE FROM corbeille_fichiers WHERE id = ?').bind(f.id)
+      ]);
+      break;
+    }
+    case 'fichier_effacer': {
+      await assurerTables(env);
+      await effacerFichiersCorbeille(env, [String(c.id)]);
       break;
     }
 
@@ -1507,16 +1578,20 @@ async function adminEcrire(request, env) {
       const precis = (v) => (v === null || v === undefined || v === '' ? null : Number.isFinite(+v) ? Math.round(+v * 1e5) / 1e5 : null);
       const especes = [...new Set((Array.isArray(c.especes) ? c.especes : []).map(String).filter(e => /^[a-z_]{2,30}$/.test(e)))].slice(0, 40);
       const photos = [...new Set((Array.isArray(c.photos) ? c.photos : []).map(String).filter(id => /^[a-z0-9]{8}$/.test(id)))].slice(0, 12);
+      // Comme sur le carnet papier : océan / lagon / dérivante, et les exercices d'une plongée de formation
+      const milieu = MILIEUX.filter(m => Array.isArray(c.milieu) && c.milieu.includes(m));
+      const exercices = [...new Set((Array.isArray(c.exercices) ? c.exercices : []).map(String).filter(e => /^[a-z_]{2,30}$/.test(e)))].slice(0, 30);
       const valeurs = [jour, spot, ile, lat === null ? null : precis(c.lat), lon === null ? null : precis(c.lon),
         nombreBorne(c.profondeur, 0, 150), nombreBorne(c.duree, 1, 600) === null ? null : Math.round(+c.duree), nombreBorne(c.temperature, 0, 40),
-        nombreBorne(c.visibilite, 0, 100) === null ? null : Math.round(+c.visibilite), JSON.stringify(especes), nettoyerTexte(c.note, 1500), JSON.stringify(photos)];
+        nombreBorne(c.visibilite, 0, 100) === null ? null : Math.round(+c.visibilite), JSON.stringify(especes), nettoyerTexte(c.note, 1500), JSON.stringify(photos),
+        JSON.stringify(milieu), nettoyer(c.formation, 40), JSON.stringify(exercices)];
       if (c.action === 'plongee_ajouter') {
-        const r = await DB.prepare(`INSERT INTO plongees (jour, spot, ile, lat, lon, profondeur, duree, temperature, visibilite, especes, note, photos, cree)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...valeurs, Date.now()).run();
+        const r = await DB.prepare(`INSERT INTO plongees (jour, spot, ile, lat, lon, profondeur, duree, temperature, visibilite, especes, note, photos, milieu, formation, exercices, cree)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...valeurs, Date.now()).run();
         return json({ ok: true, id: r.meta.last_row_id });
       }
       await DB.prepare(`UPDATE plongees SET jour = ?, spot = ?, ile = ?, lat = ?, lon = ?, profondeur = ?, duree = ?, temperature = ?, visibilite = ?,
-        especes = ?, note = ?, photos = ? WHERE id = ?`).bind(...valeurs, +c.id).run();
+        especes = ?, note = ?, photos = ?, milieu = ?, formation = ?, exercices = ? WHERE id = ?`).bind(...valeurs, +c.id).run();
       break;
     }
     case 'plongee_supprimer':
@@ -1537,7 +1612,8 @@ async function adminEcrire(request, env) {
 }
 
 async function exporter(env) {
-  const tables = ['compteurs', 'reglages', 'messages', 'liens', 'raccourcis', 'stats_jour', 'fichiers', 'contacts', 'blocs', 'transferts', 'transfert_fichiers', 'notes', 'clics_jour'];
+  await assurerTables(env);
+  const tables = ['compteurs', 'reglages', 'messages', 'liens', 'raccourcis', 'stats_jour', 'fichiers', 'contacts', 'blocs', 'transferts', 'transfert_fichiers', 'notes', 'clics_jour', 'plongees'];
   const donnees = {};
   for (const t of tables) donnees[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
   // On ne met pas les mots de passe (même chiffrés) dans la sauvegarde
@@ -1561,10 +1637,16 @@ async function assurerTables(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS plongees (id INTEGER PRIMARY KEY AUTOINCREMENT, jour TEXT NOT NULL, spot TEXT NOT NULL, ile TEXT NOT NULL DEFAULT '',
       lat REAL, lon REAL, profondeur REAL, duree INTEGER, temperature REAL, visibilite INTEGER, especes TEXT NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '',
       photos TEXT NOT NULL DEFAULT '[]', cree INTEGER NOT NULL)`),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, score INTEGER NOT NULL, cree INTEGER NOT NULL)')
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, score INTEGER NOT NULL, cree INTEGER NOT NULL)'),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS corbeille_fichiers (id TEXT PRIMARY KEY, ligne TEXT NOT NULL, reglages TEXT NOT NULL DEFAULT '[]', nom TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT '', taille INTEGER NOT NULL DEFAULT 0, supprime INTEGER NOT NULL)`)
   ]);
   // Trajectoire de la partie, pour le fantôme du jeu (ajoutée après coup : la colonne peut déjà exister)
   try { await env.DB.prepare('ALTER TABLE scores ADD COLUMN trace TEXT').run(); } catch {}
+  // Océan / lagon / dérivante, formation et exercices (ajoutés après coup, comme sur le carnet papier)
+  for (const col of ["milieu TEXT NOT NULL DEFAULT '[]'", "formation TEXT NOT NULL DEFAULT ''", "exercices TEXT NOT NULL DEFAULT '[]'"]) {
+    try { await env.DB.prepare('ALTER TABLE plongees ADD COLUMN ' + col).run(); } catch {}
+  }
   tablesPretes = true;
 }
 // Nombre dans une plage raisonnable (sinon vide), arrondi au dixième
@@ -1573,6 +1655,16 @@ const nombreBorne = (v, min, max) => {
   const n = +String(v).replace(',', '.');
   return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 10) / 10 : null;
 };
+
+// Efface pour de bon des fichiers de la corbeille (stockage R2 + fiche)
+async function effacerFichiersCorbeille(env, ids) {
+  if (!ids.length) return;
+  const marques = ids.map(() => '?').join(',');
+  const { results } = await env.DB.prepare(`SELECT ligne FROM corbeille_fichiers WHERE id IN (${marques})`).bind(...ids).all();
+  const cles = results.map(r => (lireJSON(r.ligne, {}) || {}).cle).filter(Boolean);
+  if (env.FICHIERS && cles.length) await env.FICHIERS.delete(cles);
+  await env.DB.prepare(`DELETE FROM corbeille_fichiers WHERE id IN (${marques})`).bind(...ids).run();
+}
 
 async function plongeesPubliques(env) {
   await assurerTables(env);
@@ -1588,6 +1680,7 @@ async function plongeesPubliques(env) {
   const plongees = results.map(p => ({
     id: p.id, jour: p.jour, spot: p.spot, ile: p.ile, lat: p.lat, lon: p.lon, profondeur: p.profondeur, duree: p.duree,
     temperature: p.temperature, visibilite: p.visibilite, especes: lireJSON(p.especes, []), note: p.note,
+    milieu: lireJSON(p.milieu, []), formation: p.formation || '', exercices: lireJSON(p.exercices, []),
     photos: lireJSON(p.photos, []).map(id => parId[id]).filter(Boolean)
   }));
   return json({ plongees }, { headers: { 'cache-control': 'public, max-age=30' } });
@@ -1703,7 +1796,7 @@ export default {
           if (envoiT && !envoiT[2] && m === 'PUT') return await envoyerTransfert(request, env, envoiT[1]);
           if (envoiT && envoiT[2]) return await routeEnvoi(request, env, envoiT[1], envoiT[2]);
           if (pathname === '/api/admin' && m === 'GET') return await adminLire(env);
-          if (pathname === '/api/admin/maj' && m === 'GET') return await misesAJour(new URL(request.url).searchParams.has('frais'));
+          if (pathname === '/api/admin/maj' && m === 'GET') return await misesAJour(env, new URL(request.url).searchParams.has('frais'));
           if (pathname === '/api/admin/etat' && m === 'GET') return json({ etat: await signatureEtat(env) }, { headers: { 'cache-control': 'no-store' } });
           if (pathname === '/api/admin' && m === 'POST') return await adminEcrire(request, env);
         }

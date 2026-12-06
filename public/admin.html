@@ -439,6 +439,14 @@
           </div>
           <div class="ligne"><button type="button" class="gris" id="plongee-position">📍 Ma position</button></div>
         </details>
+        <h3 style="margin:14px 0 6px">Où</h3>
+        <div class="choix-especes" id="choix-milieu"></div>
+        <details class="options" id="plongee-formation"><summary>Plongée de formation</summary>
+          <label style="margin-top:8px">Formation<input name="formation" maxlength="40" list="formations-connues" placeholder="ex. Niveau 1 / OW"></label>
+          <datalist id="formations-connues"><option value="Baptême"><option value="Niveau 1 / OW"><option value="Niveau 2"><option value="Advanced / AOW"><option value="Nitrox"><option value="Rescue"></datalist>
+          <p class="aide" style="margin:10px 0 6px">Exercices faits pendant la plongée</p>
+          <div class="choix-especes" id="choix-exercices"></div>
+        </details>
         <h3 style="margin:14px 0 6px">Espèces croisées</h3>
         <div class="choix-especes" id="choix-especes"></div>
         <h3 style="margin:14px 0 6px">Photos <small style="font-weight:400;color:var(--doux)">(tes photos publiques, envoyées dans Fichiers)</small></h3>
@@ -448,6 +456,12 @@
         <p class="erreur" id="err-plongee" role="alert"></p>
       </form>
       <div class="liste" id="liste-plongees"></div>
+      <details class="options" style="margin-top:14px"><summary>Importer plusieurs plongées d'un coup</summary>
+        <p class="aide" style="margin-top:8px">Colle ici une liste de plongées (format JSON, par exemple préparée par Claude depuis les photos de ton carnet). Une plongée déjà présente (même date, même spot, même durée) n'est pas ajoutée deux fois.</p>
+        <textarea id="import-plongees" rows="5" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:.8rem" placeholder='[{"jour":"2026-09-16","spot":"Les 3 épaves","ile":"Tahiti","profondeur":17,"duree":45}]'></textarea>
+        <div class="ligne"><button type="button" id="btn-import-plongees">Importer</button></div>
+        <p class="erreur" id="err-import-plongees" role="alert"></p>
+      </details>
     </section>
 
     <section data-onglet="plongee" data-nom="Jeu" id="s-scores">
@@ -692,7 +706,7 @@
 
     <section data-onglet="outils" data-nom="Corbeille" id="s-corbeille">
       <h2>Corbeille</h2>
-      <p class="aide">Les transferts et notes supprimés restent ici 30 jours, puis disparaissent pour de bon.</p>
+      <p class="aide">Les fichiers, transferts, notes et demandes de fichiers supprimés restent ici 30 jours, puis disparaissent pour de bon (le ménage se fait chaque nuit à 4 h). Pendant ce temps, leur lien ne marche plus pour personne.</p>
       <div class="liste" id="liste-corbeille"></div>
     </section>
 
@@ -1055,10 +1069,12 @@
   const afficherVersion = async () => {
     const v = D.version || {}, el = $('#version');
     const quand = v.date ? new Date(v.date).toLocaleString('fr-FR', { timeZone: 'Pacific/Tahiti', dateStyle: 'long', timeStyle: 'short' }) : 'date inconnue';
-    el.innerHTML = `<div class="ligne-v"><span>🌺 Version</span><b class="num">${echappe(v.nom || '?')}</b><span class="aide" style="margin:0">mise en ligne le ${quand} (heure de Tahiti)</span></div><div id="maj-dispo" class="aide" style="margin:0">Recherche de mises à jour…</div>`;
+    el.innerHTML = `<div class="ligne-v"><span>🌺 Version</span><b class="num" id="version-num">${echappe(v.nom || '…')}</b><span class="aide" style="margin:0">mise en ligne le ${quand} (heure de Tahiti)</span></div><div id="version-titre" class="aide" style="margin:0" hidden></div><div id="maj-dispo" class="aide" style="margin:0">Recherche de mises à jour…</div>`;
     try {
       const r = await fetch('/api/admin/maj' + (verifierFrais ? '?frais=1' : ''), { headers: { 'x-cle': cle } }); verifierFrais = false; const d = await r.json();
       if (!r.ok) throw new Error(d.erreur);
+      // Le numéro suit tout seul la dernière mise à jour installée (#27 → v27)
+      if (d.version) { $('#version-num').textContent = 'v' + d.version.numero; const t = $('#version-titre'); t.hidden = false; t.textContent = 'Dernière nouveauté : ' + d.version.titre; }
       $('#maj-dispo').outerHTML = d.prs.length ? d.prs.map(p => `<div class="maj">⬆️ <b>Mise à jour disponible</b> : ${echappe(p.titre)}
           <div class="ligne" style="margin:6px 0 0;gap:12px"><a href="${p.apercu}" target="_blank" rel="noopener">Voir l'aperçu</a><a href="${p.url}" target="_blank" rel="noopener">Installer sur GitHub (#${p.numero})</a></div></div>`).join('')
         : '<div class="aide" style="margin:0">✅ Le site est à jour.</div>';
@@ -1256,24 +1272,36 @@
   const ESP = Object.fromEntries((window.ESPECES || []).map(e => [e.k, e]));
   const photosPlongee = () => D.fichiers.filter(f => f.type.startsWith('image/') && !f.protege && !f.expire && !f.album);
   const spotsConnus = () => { const s = {}; D.plongees.forEach(p => { if (!s[p.spot.toLowerCase()]) s[p.spot.toLowerCase()] = p; }); return s; };
-  const remplirChoixPlongee = (especes = [], photos = []) => {
+  const puces = (liste, coches) => liste.map(e => `<label><input type="checkbox" value="${e.k}"${coches.includes(e.k) ? ' checked' : ''}>${e.e ? e.e + ' ' : ''}${echappe(e.nom)}</label>`).join('');
+  const remplirChoixPlongee = (especes = [], photos = [], milieu = [], exercices = []) => {
+    $('#choix-milieu').innerHTML = puces(window.MILIEUX || [], milieu);
+    $('#choix-exercices').innerHTML = puces(window.EXERCICES || [], exercices);
+    $('#plongee-formation').open = !!(fp.formation.value || exercices.length);
     $('#choix-especes').innerHTML = (window.ESPECES || []).map(e => `<label><input type="checkbox" value="${e.k}"${especes.includes(e.k) ? ' checked' : ''}>${e.e} ${echappe(e.nom)}</label>`).join('');
     const ph = photosPlongee();
     $('#choix-photos').innerHTML = ph.length
       ? ph.map(f => `<label title="${echappe(f.legende || f.nom)}"><input type="checkbox" value="${f.id}"${photos.includes(f.id) ? ' checked' : ''}><img src="${f.url}" alt="${echappe(f.legende || f.nom)}" loading="lazy"></label>`).join('')
       : '<p class="vide">Aucune photo publique. Envoie-en d\'abord dans Fichiers.</p>';
-    $('#spots-connus').innerHTML = Object.values(spotsConnus()).map(p => `<option value="${echappe(p.spot)}">`).join('');
+    const noms = new Set(Object.values(spotsConnus()).map(p => p.spot));
+    (window.SPOTS || []).forEach(s => { if (![...noms].some(n => window.trouverSpot(n) === s)) noms.add(s.nom); });
+    $('#spots-connus').innerHTML = [...noms].map(n => `<option value="${echappe(n)}">`).join('');
   };
   const finPlongee = () => { plongeeEditee = null; $('#form-plongee-titre').textContent = 'Nouvelle plongée'; $('#btn-plongee').textContent = 'Ajouter'; };
   $('[data-ouvre="form-plongee"]').addEventListener('click', () => {
     finPlongee(); remplirChoixPlongee();
     setTimeout(() => { if (!fp.jour.value) fp.jour.value = new Date().toLocaleDateString('en-CA'); });
   });
-  // Un spot déjà plongé reprend son île et sa position
+  // Un spot déjà plongé reprend son île et sa position ; sinon, un spot connu de Tahiti (especes.js)
+  const positionSpot = (spot) => {
+    const p = spotsConnus()[String(spot || '').trim().toLowerCase()];
+    if (p && p.lat != null) return p;
+    const s = window.trouverSpot && window.trouverSpot(spot);
+    return s ? { ile: s.ile, lat: s.lat, lon: s.lon } : p || null;
+  };
   fp.spot.addEventListener('change', () => {
-    const p = spotsConnus()[fp.spot.value.trim().toLowerCase()]; if (!p) return;
+    const p = positionSpot(fp.spot.value); if (!p) return;
     if (!fp.ile.value) fp.ile.value = p.ile || '';
-    if (!fp.lat.value && p.lat != null) { fp.lat.value = p.lat; fp.lon.value = p.lon; }
+    if (!fp.lat.value && p.lat != null) { fp.lat.value = p.lat; fp.lon.value = p.lon; toast('Position du spot ajoutée 📍'); }
   });
   $('#plongee-position').addEventListener('click', () => {
     if (!navigator.geolocation) return toast('Position indisponible sur cet appareil');
@@ -1288,16 +1316,22 @@
     const v = (n) => fp[n].value.trim();
     const corps = { action: plongeeEditee ? 'plongee_modifier' : 'plongee_ajouter', id: plongeeEditee, jour: v('jour'), spot: v('spot'), ile: v('ile'),
       lat: v('lat'), lon: v('lon'), profondeur: v('profondeur'), duree: v('duree'), temperature: v('temperature'), visibilite: v('visibilite'),
-      especes: coches('#choix-especes'), photos: coches('#choix-photos'), note: fp.note.value };
+      especes: coches('#choix-especes'), photos: coches('#choix-photos'), note: fp.note.value,
+      milieu: coches('#choix-milieu'), formation: v('formation'), exercices: coches('#choix-exercices') };
     const modif = !!plongeeEditee;
     if (await action(corps, $('#err-plongee'))) { toast(modif ? 'Plongée modifiée' : 'Plongée ajoutée 🤿'); fermerForm('form-plongee'); finPlongee(); }
   });
   const dateLongue = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  // N° de plongée, comme sur le carnet papier : la plus ancienne est la n°1
+  const numeros = () => Object.fromEntries([...D.plongees].sort((a, b) => a.jour.localeCompare(b.jour) || a.id - b.id).map((p, i) => [p.id, i + 1]));
+  const NOM_MILIEU = Object.fromEntries((window.MILIEUX || []).map(m => [m.k, m.nom]));
   const afficherPlongees = () => {
     D.plongees ||= [];
+    const num = numeros();
     $('#liste-plongees').innerHTML = D.plongees.length ? D.plongees.map(p => `<div class="carte" data-id="${p.id}" id="item-plongee-${p.id}" style="align-items:flex-start">
       <div class="ico">🤿</div>
-      <div class="corps"><div class="titre">${echappe(p.spot)}${p.ile ? ' · ' + echappe(p.ile) : ''}</div>
+      <div class="corps"><div class="titre">N°${String(num[p.id]).padStart(2, '0')} · ${echappe(p.spot)}${p.ile ? ' · ' + echappe(p.ile) : ''}</div>
+        ${(p.milieu || []).map(m => `<span class="badge">${NOM_MILIEU[m] || m}</span>`).join('')}${p.formation ? `<span class="badge">🎓 ${echappe(p.formation)}</span>` : ''}
         <small>${dateLongue(p.jour)}${p.profondeur != null ? ' · ' + nb(p.profondeur) + ' m' : ''}${p.duree ? ' · ' + p.duree + ' min' : ''}${p.lat == null ? ' · pas sur la carte' : ''}</small>
         ${p.especes.slice(0, 5).map(k => ESP[k] ? `<span class="badge">${ESP[k].e} ${echappe(ESP[k].nom)}</span>` : '').join('')}${p.especes.length > 5 ? `<span class="badge">+${p.especes.length - 5}</span>` : ''}${p.photos.length ? `<span class="badge">${pluriel(p.photos.length, 'photo')}</span>` : ''}</div>
       <div class="actions"><button type="button" class="petit gris" data-editer-plongee="${p.id}">Modifier</button><button type="button" class="petit gris" data-suppr-plongee="${p.id}" aria-label="Supprimer la plongée ${echappe(p.spot)}">✕</button></div>
@@ -1309,10 +1343,33 @@
     if (!ed) return;
     const p = D.plongees.find(x => x.id === +ed.dataset.editerPlongee); if (!p) return;
     plongeeEditee = p.id; fp.hidden = false; $('[data-ouvre="form-plongee"]').hidden = true;
-    ['jour', 'spot', 'ile', 'lat', 'lon', 'profondeur', 'duree', 'temperature', 'visibilite', 'note'].forEach(n => { fp[n].value = p[n] ?? ''; });
-    remplirChoixPlongee(p.especes, p.photos);
+    ['jour', 'spot', 'ile', 'lat', 'lon', 'profondeur', 'duree', 'temperature', 'visibilite', 'note', 'formation'].forEach(n => { fp[n].value = p[n] ?? ''; });
+    remplirChoixPlongee(p.especes, p.photos, p.milieu || [], p.exercices || []);
     $('#form-plongee-titre').textContent = 'Modifier « ' + p.spot + ' »'; $('#btn-plongee').textContent = 'Enregistrer';
     fp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  // Import de plusieurs plongées (une liste JSON), sans doublon date + spot
+  $('#btn-import-plongees').addEventListener('click', async (e) => {
+    const err = $('#err-import-plongees'), bouton = e.currentTarget; err.textContent = '';
+    let liste;
+    try { liste = JSON.parse($('#import-plongees').value); } catch { err.textContent = 'Le texte collé n\'est pas une liste valide. Recopie-le en entier, du [ au ].'; return; }
+    if (!Array.isArray(liste) || !liste.length) { err.textContent = 'La liste est vide.'; return; }
+    // Deux plongées le même jour au même spot existent (matin et après-midi) : la durée les distingue
+    const cle = (p) => [p.jour, String(p.spot || '').trim().toLowerCase(), +p.duree || 0].join('|');
+    const deja = new Set(D.plongees.map(cle));
+    let ajoutees = 0, ignorees = 0;
+    bouton.disabled = true;
+    for (const p of liste) {
+      if (!p || deja.has(cle(p))) { ignorees++; continue; }
+      const pos = p.lat == null || p.lat === '' ? positionSpot(p.spot) : null;
+      const complet = pos && pos.lat != null ? { ile: pos.ile, ...p, lat: pos.lat, lon: pos.lon } : p;
+      if (!(await action({ ...complet, action: 'plongee_ajouter' }, err, true))) break;
+      deja.add(cle(p)); ajoutees++;
+    }
+    bouton.disabled = false;
+    await charger();
+    if (ajoutees) { $('#import-plongees').value = ''; toast(pluriel(ajoutees, 'plongée') + ' importée' + (ajoutees > 1 ? 's' : '') + ' 🤿' + (ignorees ? ` (${ignorees} déjà là)` : '')); }
+    else if (!err.textContent) err.textContent = 'Toutes ces plongées sont déjà dans ton carnet.';
   });
 
   // ----- Jeu : scores -----
@@ -1787,9 +1844,11 @@
     const now = Date.now(), restants = (t) => Math.max(0, Math.ceil((t + 30 * 864e5 - now) / 864e5));
     const el = [...(D.outils.transferts || []).filter(t => t.supprime && !t.demande).map(t => ({ type: 'transfert', id: t.id, nom: t.titre || 'Transfert du ' + dateFr(t.cree), i: '📦', quand: t.supprime })),
       ...(D.outils.notes || []).filter(n => n.supprime).map(n => ({ type: 'note', id: n.id, nom: n.titre || n.apercu.slice(0, 40) || 'Note', i: '📝', quand: n.supprime })),
-      ...(D.outils.demandes || []).filter(d => d.supprime).map(d => ({ type: 'demande', id: d.id, nom: d.titre || 'Demande du ' + dateFr(d.cree), i: '📥', quand: d.supprime }))].sort((a, b) => b.quand - a.quand);
+      ...(D.outils.demandes || []).filter(d => d.supprime).map(d => ({ type: 'demande', id: d.id, nom: d.titre || 'Demande du ' + dateFr(d.cree), i: '📥', quand: d.supprime })),
+      ...(D.fichiersCorbeille || []).map(f => ({ type: 'fichier', id: f.id, nom: f.nom, quand: f.supprime, detail: taille(f.taille),
+        i: f.type.startsWith('image/') ? '🖼️' : f.type.startsWith('video/') ? '🎬' : f.type.startsWith('audio/') ? '🎵' : '📄' }))].sort((a, b) => b.quand - a.quand);
     $('#liste-corbeille').innerHTML = el.length ? el.map(x => `<div class="carte" id="item-corbeille-${x.id}"><div class="ico">${x.i}</div>
-      <div class="corps"><div class="titre">${echappe(x.nom)}</div><small>Supprimé définitivement dans ${pluriel(restants(x.quand), 'jour')}</small></div>
+      <div class="corps"><div class="titre">${echappe(x.nom)}</div><small>${x.detail ? x.detail + ' · ' : ''}${restants(x.quand) ? 'Supprimé définitivement dans ' + pluriel(restants(x.quand), 'jour') : 'Supprimé définitivement cette nuit'}</small></div>
       <button type="button" class="petit gris" data-restaurer="${x.type}:${x.id}">Restaurer</button>
       <button type="button" class="petit" data-effacer="${x.type}:${x.id}" aria-label="Supprimer définitivement">🗑</button></div>`).join('') : '<p class="vide">La corbeille est vide.</p>';
   };
@@ -1948,7 +2007,9 @@
       { l: 'Réglages (nom, galerie, album…)', f: () => reglerFichier(f.id) },
       f.type.startsWith('image/') && { l: 'Pivoter à droite ↻', f: () => pivoter(f.id, 90) },
       f.type.startsWith('image/') && { l: 'Pivoter à gauche ↺', f: () => pivoter(f.id, -90) },
-      { l: 'Supprimer', danger: true, f: () => supprimer({ action: 'fichier_supprimer', id: f.id }, el, 'Fichier') }]; },
+      { l: 'Mettre à la corbeille', danger: true, f: async () => {
+        if (await action({ action: 'fichier_supprimer', id: f.id })) toast('Fichier mis à la corbeille (30 jours)', async () => { if (await action({ action: 'fichier_restaurer', id: f.id })) toast('Fichier restauré'); });
+      } }]; },
     transfert: (id, el) => { const t = D.outils.transferts.find(x => x.id === id); return [
       { l: 'Copier le lien', f: () => copier(`${SITE}/t/${id}`) },
       { l: 'QR code', f: () => montrerQr(`${SITE}/t/${id}`, t.titre || id) },
