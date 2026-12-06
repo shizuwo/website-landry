@@ -99,6 +99,26 @@
   .badge .barre { width: 70%; height: 5px; border-radius: 5px; background: rgba(255,255,255,.18); overflow: hidden; }
   .badge .barre i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--soleil); border-radius: 5px; }
   .badge.nouveau .ecusson { animation: brille 2.4s ease-in-out infinite; }
+  /* Les badges encore loin et les espèces pas encore vues restent repliés */
+  .replie { margin-top: 14px; }
+  .replie summary { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 1rem; border-radius: 999px; cursor: pointer; list-style: none;
+    background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); font-weight: 600; font-size: .9375rem; }
+  .replie summary::-webkit-details-marker { display: none; }
+  .replie summary::after { content: "▾"; transition: rotate .2s; }
+  .replie[open] summary::after { rotate: 180deg; }
+  .replie[open] summary { margin-bottom: 14px; }
+  .replie summary:focus-visible { outline: 3px solid var(--soleil); outline-offset: 3px; }
+  @media (max-width: 600px) {
+    section { padding: 9vh 0; }
+    .badges { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .badge { padding: 12px 4px 10px; border-radius: 16px; gap: .25rem; }
+    .badge .ecusson { width: 50px; height: 50px; font-size: 1.45rem; box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 0 5px var(--soleil), 0 6px 14px rgba(0,0,0,.3); }
+    .badge b { font-size: .8125rem; }
+    .badge small { font-size: .75rem; }
+    .especes { gap: 7px; }
+    .especes li { padding: .4rem .75rem .4rem .55rem; font-size: .9375rem; }
+    .especes li .e { font-size: 1.15rem; }
+  }
   @keyframes brille { 50% { box-shadow: 0 0 0 4px rgba(255,255,255,.9), 0 0 0 7px var(--soleil), 0 0 28px 10px rgba(255,201,60,.55); } }
 
   /* ================= Carte ================= */
@@ -400,6 +420,11 @@
     const chrono = [...plongees].sort((a, b) => a.jour.localeCompare(b.jour) || a.id - b.id);
     numero = Object.fromEntries(chrono.map((p, i) => [p.id, i + 1]));
     const badges = calculerBadges(chrono);
+    // Visibles : ceux gagnés (le plus récent d'abord) et les 3 plus proches ; les autres sont repliés
+    const avance = (b) => b.progres ? clamp(b.progres[0] / b.progres[1]) : 0;
+    const gagnes = badges.filter(b => b.quand).sort((a, b) => b.quand.localeCompare(a.quand));
+    const aGagner = badges.filter(b => !b.quand).sort((a, b) => avance(b) - avance(a));
+    const prochains = aGagner.slice(0, 3), plusTard = aGagner.slice(3);
     const parMilieu = {};
     plongees.forEach(p => (p.milieu || []).forEach(k => { if (MIL[k]) parMilieu[k] = (parMilieu[k] || 0) + 1; }));
     const milieux = (window.MILIEUX || []).filter(m => parMilieu[m.k])
@@ -426,7 +451,8 @@
       <section class="monte" aria-labelledby="t-badges">
         <h2 class="d" id="t-badges">Mes badges</h2>
         <p class="note">${badges.filter(b => b.quand).length} sur ${badges.length} débloqués, la suite sous l'eau</p>
-        <ul class="badges">${badgesHTML([...badges.filter(b => b.quand).sort((a, b) => b.quand.localeCompare(a.quand)), ...badges.filter(b => !b.quand)], chrono[chrono.length - 1].jour)}</ul>
+        <ul class="badges">${badgesHTML([...gagnes, ...prochains], chrono[chrono.length - 1].jour)}</ul>
+        ${plusTard.length ? `<details class="replie"><summary>Voir les ${plusTard.length} autres badges</summary><ul class="badges">${badgesHTML(plusTard)}</ul></details>` : ''}
       </section>
       ${Object.keys(plongees.filter(dansZone)).length || Object.keys(ailleurs).length ? `
       <section class="monte" aria-labelledby="t-carte">
@@ -439,7 +465,7 @@
         <h2 class="d" id="t-especes">Croisés sous l'eau</h2>
         <p class="note">et combien de plongées avec eux</p>
         ${vues.length ? `<ul class="especes">${vues.map(k => `<li><span class="e" aria-hidden="true">${ESP[k].e}</span>${echappe(ESP[k].nom)} <b>×${compte[k]}</b></li>`).join('')}</ul>` : '<p>Pas encore d\'espèce notée.</p>'}
-        ${pasVues.length ? `<h3 class="encore">Encore à croiser</h3><ul class="especes">${pasVues.map(e => `<li class="pas-vue"><span class="e" aria-hidden="true">${e.e}</span>${echappe(e.nom)}</li>`).join('')}</ul>` : ''}
+        ${pasVues.length ? `<details class="replie"><summary>Encore à croiser (${pasVues.length})</summary><ul class="especes">${pasVues.map(e => `<li class="pas-vue"><span class="e" aria-hidden="true">${e.e}</span>${echappe(e.nom)}</li>`).join('')}</ul></details>` : ''}
       </section>
       <section aria-labelledby="t-journal">
         <h2 class="d monte" id="t-journal">Le journal</h2>
