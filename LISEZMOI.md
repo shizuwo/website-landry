@@ -7,9 +7,11 @@ Chaque modification fusionnée dans `main` est publiée automatiquement sur land
 
 | Adresse | Fichier | Contenu |
 |---|---|---|
-| landrypf.com | `public/index.html` | Balade animée au scroll (écran de chargement, curseur tiare, tes photos) |
+| landrypf.com | `public/index.html` | Balade animée au scroll (ciel à l'heure de Tahiti, curseur tiare, tes photos) |
 | landrypf.com/liens (l'ancien /bio y renvoie) | `public/liens.html` | Liens, heure, météo et houle, événement, Mauruuru, livre d'or, contact, 3 langues |
 | landrypf.com/galerie | `public/galerie.html` | Tes photos, façon carnet de voyage |
+| landrypf.com/plongee | `public/plongee.html` | Carnet de plongée : on descend sous l'eau, chiffres, carte des spots, espèces, une ardoise par plongée (`?demo` pour un aperçu avec des exemples) |
+| landrypf.com/jeu | `public/jeu.html` | Honu, le jeu : la tortue mange les méduses, évite les déchets, remonte respirer ; classement des 10 meilleurs |
 | landrypf.com/album | `public/album.html` | Album privé, protégé par mot de passe |
 | landrypf.com/mentions | `public/mentions.html` | Mentions légales (le minimum obligatoire) |
 | landrypf.com/admin | `public/admin.html` | Ton espace privé |
@@ -27,6 +29,7 @@ L'onglet **Tout** affiche tout sur une seule page. **Ctrl K** (ou la loupe) cher
 - **Page bio** : couleurs (le ciel de Tahiti : lever, jour, coucher, nuit aux vraies heures du soleil ; ou Lagon, Tifaifai, Tapa, Monoï, Océan profond), disposition (liens en haut ou infos en haut ; « En ce moment » reste toujours sous ton nom), liens (menu ⋯ → « Mettre en avant ✨ » pour faire briller un lien) (glisser ⠿ pour l'ordre, dates de début et de fin), phrases « En ce moment »,
   événement, badge « en direct », lecteur de musique avec playlist, blocs intégrés
   (Instagram, TikTok, YouTube, Spotify, SoundCloud). Sur ordinateur, un aperçu en direct de la bio s'affiche à droite.
+- **Plongée et jeu** : ajoute une plongée (date, spot, profondeur, durée, eau, visibilité, espèces à cocher, photos, note ; « 📍 Ma position » place le spot sur la carte), et retire un score du classement du jeu si un pseudo n'est pas correct. La liste des espèces est dans `public/especes.js`.
 - **Page d'accueil** : tes photos à la place des dessins (bouton **Recadrer** : glisse et zoome), et tous les textes.
 - **Fichiers** : envoi (100 Mo max, photos optimisées), filtres, lien court, QR code, mot de passe, expiration,
   renommage ; galerie publique (avec « Photos à valider », et **Recadrer** dans le menu ⋯ : format carré, portrait, paysage ou d'origine) ; **album privé** protégé par mot de passe (landrypf.com/album).

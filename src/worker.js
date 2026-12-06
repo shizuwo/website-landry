@@ -11,7 +11,7 @@ const echappe = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;',
 
 // Codes de liens courts interdits (déjà utilisés par le site)
 const RESERVES = new Set(['404', 'cadre', 'qr', 'effets', 'envoi', 'admin-sw', 'convertir', 'convertir-worker', 't', 'n', 'd', 'bio', 'liens', 'admin', 'api', 'go', 'l', 'f', 'galerie', 'index', 'menu', 'icones', 'favicon', 'partage', 'site', 'apple-touch-icon',
-  'icone-192', 'icone-512', 'monde', 'robots', 'sitemap', 'commun', 'album', 'mentions']);
+  'icone-192', 'icone-512', 'monde', 'robots', 'sitemap', 'commun', 'album', 'mentions', 'plongee', 'jeu', 'especes']);
 const ICONES = new Set(['instagram', 'tiktok', 'youtube', 'facebook', 'snapchat', 'spotify', 'x', 'whatsapp', 'email', 'boutique', 'monde', 'lien']);
 const EMPLACEMENTS = new Set(['p1', 'p2', 'p3', 'c1', 'c2', 'c3', 'c4', 'c5']);
 // Numéro de version affiché dans l'admin (augmenté à chaque mise à jour)
@@ -20,7 +20,15 @@ const DEPOT = 'shizuwo/website-landry';
 const TAILLE_MAX = 100 * 1024 * 1024; // 100 Mo par fichier
 const STOCKAGE_MAX = 10 * 1000 ** 3;    // 10 Go (offre gratuite R2)
 const STOCKAGE_LIMITE = STOCKAGE_MAX - 50 * 1000 ** 2; // on bloque un peu avant, par sécurité
-const PAGES_VUES = new Set(['accueil', 'bio', 'galerie']);
+// Pages du menu déroulant (ordre par défaut) ; l'admin choisit l'ordre et celles qu'on affiche
+const PAGES_MENU = ['accueil', 'galerie', 'plongee', 'jeu', 'album', 'liens'];
+const lireMenu = (v) => {
+  const l = lireJSON(v, []), vus = new Set();
+  const ok = (Array.isArray(l) ? l : []).filter(x => x && PAGES_MENU.includes(x.cle) && !vus.has(x.cle) && vus.add(x.cle)).map(x => ({ cle: x.cle, visible: x.visible !== false }));
+  PAGES_MENU.forEach(k => { if (!vus.has(k)) ok.push({ cle: k, visible: true }); });
+  return ok;
+};
+const PAGES_VUES = new Set(['accueil', 'bio', 'galerie', 'plongee', 'jeu']);
 // Textes modifiables de la page d'accueil, avec leur longueur maximale
 const TEXTES_ACCUEIL = {
   hero1: 12, hero2: 12, descends: 40, badge: 18, ile_mot: 10,
@@ -220,7 +228,7 @@ const fichierPublic = (f, now = Date.now()) => f && !f.mdp && (!f.expire || f.ex
 async function infos(env) {
   const [mauruuru, { results }] = await Promise.all([
     compteur(env, 'mauruuru'),
-    env.DB.prepare("SELECT cle, valeur FROM reglages WHERE cle IN ('statut','statuts','statut_hasard','evt_titre','evt_date','evt_lien','livre_actif','contact_actif','banniere_active','banniere_texte','banniere_lien','musique_active','musique_id','musique_titre','musique_artiste','playlist','banniere_debut','banniere_fin','live_actif','live_lien','live_texte','theme','legal_nom','legal_email','disposition','anniversaire','fete_messages','bio_palette')").all()
+    env.DB.prepare("SELECT cle, valeur FROM reglages WHERE cle IN ('statut','statuts','statut_hasard','evt_titre','evt_date','evt_lien','livre_actif','contact_actif','banniere_active','banniere_texte','banniere_lien','musique_active','musique_id','musique_titre','musique_artiste','playlist','banniere_debut','banniere_fin','live_actif','live_lien','live_texte','theme','legal_nom','legal_email','disposition','anniversaire','fete_messages','bio_palette','menu')").all()
   ]);
   const r = Object.fromEntries(results.map(x => [x.cle, x.valeur]));
   const d = +r.evt_date || 0;
@@ -263,7 +271,8 @@ async function infos(env) {
     statuts: actif(r.statut_hasard, false) ? lireJSON(r.statuts, []).filter(Boolean) : null,
     livre: actif(r.livre_actif), contact: actif(r.contact_actif),
     live, theme, theme_texte: theme ? (messages[theme] || '') : '', prochaine, blocs,
-    palette: PALETTES.has(r.bio_palette) ? r.bio_palette : 'auto', disposition: r.disposition === 'liens' ? 'liens' : 'infos', legal: { nom: r.legal_nom || 'Landry', email: r.legal_email || '' }
+    palette: PALETTES.has(r.bio_palette) ? r.bio_palette : 'auto', disposition: r.disposition === 'liens' ? 'liens' : 'infos', legal: { nom: r.legal_nom || 'Landry', email: r.legal_email || '' },
+    menu: lireMenu(r.menu)
   }, { headers: { 'cache-control': 'public, max-age=15' } });
 }
 
@@ -1003,7 +1012,7 @@ Disallow: /f/
 Sitemap: https://landrypf.com/sitemap.xml
 `;
 async function planDuSite(env) {
-  const pages = [['/', '1.0', 'weekly'], ['/liens', '0.9', 'weekly'], ['/galerie', '0.7', 'weekly'], ['/mentions', '0.2', 'yearly']];
+  const pages = [['/', '1.0', 'weekly'], ['/liens', '0.9', 'weekly'], ['/galerie', '0.7', 'weekly'], ['/plongee', '0.7', 'weekly'], ['/jeu', '0.5', 'monthly'], ['/mentions', '0.2', 'yearly']];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(([u, p, f]) => `  <url><loc>https://landrypf.com${u}</loc><changefreq>${f}</changefreq><priority>${p}</priority></url>`).join('\n')}
@@ -1043,6 +1052,11 @@ async function adminLire(env) {
     DB.prepare('SELECT jour, cle, valeur FROM stats_jour WHERE jour >= ? ORDER BY jour').bind(depuis).all()
   ]);
   const { results: blocs } = await DB.prepare('SELECT id, url, type, ref, ordre, actif FROM blocs ORDER BY ordre, id').all();
+  await assurerTables(env);
+  const [{ results: plongees }, { results: scores }] = await Promise.all([
+    DB.prepare('SELECT * FROM plongees ORDER BY jour DESC, id DESC').all(),
+    DB.prepare('SELECT id, pseudo, score, cree FROM scores ORDER BY score DESC, cree ASC LIMIT 50').all()
+  ]);
   const r = Object.fromEntries(reglages.results.map(x => [x.cle, x.valeur]));
   const photos = {};
   const cadres = {};
@@ -1060,6 +1074,7 @@ async function adminLire(env) {
     stockage_utilise: fichiers.results.reduce((a, f) => a + f.taille, 0) + transferts.results.filter(t => !t.vide).reduce((a, t) => a + tFichiers.results.filter(f => f.transfert === t.id).reduce((x, f) => x + f.taille, 0), 0), stockage_max: STOCKAGE_MAX,
     statuts: lireJSON(r.statuts, r.statut ? [r.statut] : []), statut_hasard: actif(r.statut_hasard, false),
     blocs,
+    plongees: plongees.map(p => ({ ...p, especes: lireJSON(p.especes, []), photos: lireJSON(p.photos, []) })), scores,
     playlist: (() => { const p = lireJSON(r.playlist, null); return Array.isArray(p) ? p : (r.musique_id ? [{ id: r.musique_id, titre: r.musique_titre || '', artiste: r.musique_artiste || '' }] : []); })(),
     live: { actif: actif(r.live_actif, false), lien: r.live_lien || '', texte: r.live_texte || '' },
     theme: r.theme || 'auto', theme_du_jour: themeDuJour(Date.now(), r.anniversaire || ''), anniversaire: r.anniversaire || '', fete_messages: lireJSON(r.fete_messages, {}),
@@ -1067,6 +1082,7 @@ async function adminLire(env) {
     legal: { nom: r.legal_nom || '', email: r.legal_email || '' },
     album_ouvert: !!r.album_mdp,
     accueil_textes: lireJSON(r.accueil_textes, {}),
+    menu: lireMenu(r.menu),
     site: {
       livre_actif: actif(r.livre_actif), contact_actif: actif(r.contact_actif),
       banniere_active: actif(r.banniere_active, false), banniere_texte: r.banniere_texte || '', banniere_lien: r.banniere_lien || '',
@@ -1469,6 +1485,51 @@ async function adminEcrire(request, env) {
       break;
     }
 
+    // --- Menu du site : ordre et pages affichées ---
+    case 'menu': {
+      const vus = new Set(), liste = (Array.isArray(c.liste) ? c.liste : []).filter(x => x && PAGES_MENU.includes(x.cle) && !vus.has(x.cle) && vus.add(x.cle))
+        .map(x => ({ cle: x.cle, visible: x.visible !== false }));
+      PAGES_MENU.forEach(k => { if (!vus.has(k)) liste.push({ cle: k, visible: true }); });
+      if (!liste.some(x => x.visible)) return erreur('Garde au moins une page dans le menu.');
+      await ecrireReglage(env, 'menu', JSON.stringify(liste));
+      break;
+    }
+
+    // --- Carnet de plongée ---
+    case 'plongee_ajouter':
+    case 'plongee_modifier': {
+      await assurerTables(env);
+      const jour = String(c.jour || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || isNaN(Date.parse(jour))) return erreur('Choisis la date de la plongée.');
+      const spot = nettoyer(c.spot, 60), ile = nettoyer(c.ile, 40);
+      if (!spot) return erreur('Donne le nom du spot.');
+      const lat = nombreBorne(c.lat, -90, 90), lon = nombreBorne(c.lon, -180, 180);
+      const precis = (v) => (v === null || v === undefined || v === '' ? null : Number.isFinite(+v) ? Math.round(+v * 1e5) / 1e5 : null);
+      const especes = [...new Set((Array.isArray(c.especes) ? c.especes : []).map(String).filter(e => /^[a-z_]{2,30}$/.test(e)))].slice(0, 40);
+      const photos = [...new Set((Array.isArray(c.photos) ? c.photos : []).map(String).filter(id => /^[a-z0-9]{8}$/.test(id)))].slice(0, 12);
+      const valeurs = [jour, spot, ile, lat === null ? null : precis(c.lat), lon === null ? null : precis(c.lon),
+        nombreBorne(c.profondeur, 0, 150), nombreBorne(c.duree, 1, 600) === null ? null : Math.round(+c.duree), nombreBorne(c.temperature, 0, 40),
+        nombreBorne(c.visibilite, 0, 100) === null ? null : Math.round(+c.visibilite), JSON.stringify(especes), nettoyerTexte(c.note, 1500), JSON.stringify(photos)];
+      if (c.action === 'plongee_ajouter') {
+        const r = await DB.prepare(`INSERT INTO plongees (jour, spot, ile, lat, lon, profondeur, duree, temperature, visibilite, especes, note, photos, cree)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...valeurs, Date.now()).run();
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      await DB.prepare(`UPDATE plongees SET jour = ?, spot = ?, ile = ?, lat = ?, lon = ?, profondeur = ?, duree = ?, temperature = ?, visibilite = ?,
+        especes = ?, note = ?, photos = ? WHERE id = ?`).bind(...valeurs, +c.id).run();
+      break;
+    }
+    case 'plongee_supprimer':
+      await assurerTables(env);
+      await DB.prepare('DELETE FROM plongees WHERE id = ?').bind(+c.id).run();
+      break;
+
+    // --- Jeu : retirer un score (pseudo déplacé…) ---
+    case 'score_supprimer':
+      await assurerTables(env);
+      await DB.prepare('DELETE FROM scores WHERE id = ?').bind(+c.id).run();
+      break;
+
     default:
       return erreur('action inconnue');
   }
@@ -1488,6 +1549,96 @@ async function exporter(env) {
   return new Response(JSON.stringify({ site: 'landrypf.com', date: new Date().toISOString(), note: 'Les fichiers eux-mêmes (photos, sons…) restent dans le stockage R2 et ne sont pas inclus.', donnees }, null, 2), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="landry-sauvegarde-${jour}.json"`, 'cache-control': 'no-store' }
   });
+}
+
+/* ================= Carnet de plongée et jeu Honu ================= */
+
+// Les deux tables se créent toutes seules au premier passage : rien à lancer à la main sur la base
+let tablesPretes = false;
+async function assurerTables(env) {
+  if (tablesPretes) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS plongees (id INTEGER PRIMARY KEY AUTOINCREMENT, jour TEXT NOT NULL, spot TEXT NOT NULL, ile TEXT NOT NULL DEFAULT '',
+      lat REAL, lon REAL, profondeur REAL, duree INTEGER, temperature REAL, visibilite INTEGER, especes TEXT NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '',
+      photos TEXT NOT NULL DEFAULT '[]', cree INTEGER NOT NULL)`),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, score INTEGER NOT NULL, cree INTEGER NOT NULL)')
+  ]);
+  // Trajectoire de la partie, pour le fantôme du jeu (ajoutée après coup : la colonne peut déjà exister)
+  try { await env.DB.prepare('ALTER TABLE scores ADD COLUMN trace TEXT').run(); } catch {}
+  tablesPretes = true;
+}
+// Nombre dans une plage raisonnable (sinon vide), arrondi au dixième
+const nombreBorne = (v, min, max) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = +String(v).replace(',', '.');
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 10) / 10 : null;
+};
+
+async function plongeesPubliques(env) {
+  await assurerTables(env);
+  const { results } = await env.DB.prepare('SELECT * FROM plongees ORDER BY jour DESC, id DESC').all();
+  // Seulement les photos publiques (ni album privé, ni mot de passe, ni expirées)
+  const ids = [...new Set(results.flatMap(p => lireJSON(p.photos, [])))].slice(0, 90);
+  let parId = {};
+  if (ids.length) {
+    const { results: f } = await env.DB.prepare(`SELECT id, nom, type, taille, legende FROM fichiers WHERE id IN (${ids.map(() => '?').join(',')})
+      AND album = 0 AND mdp IS NULL AND (expire IS NULL OR expire > ?) AND type LIKE 'image/%'`).bind(...ids, Date.now()).all();
+    parId = Object.fromEntries(f.map(x => [x.id, { url: urlFichier(x), legende: x.legende || '' }]));
+  }
+  const plongees = results.map(p => ({
+    id: p.id, jour: p.jour, spot: p.spot, ile: p.ile, lat: p.lat, lon: p.lon, profondeur: p.profondeur, duree: p.duree,
+    temperature: p.temperature, visibilite: p.visibilite, especes: lireJSON(p.especes, []), note: p.note,
+    photos: lireJSON(p.photos, []).map(id => parId[id]).filter(Boolean)
+  }));
+  return json({ plongees }, { headers: { 'cache-control': 'public, max-age=30' } });
+}
+
+async function scoresLire(env) {
+  await assurerTables(env);
+  const { results } = await env.DB.prepare('SELECT pseudo, score, cree FROM scores ORDER BY score DESC, cree ASC LIMIT 10').all();
+  return json({ scores: results }, { headers: { 'cache-control': 'no-store' } });
+}
+
+// Trajectoire d'une partie : la position de la honu (0-255) et le score, 5 fois par seconde de jeu.
+// On vérifie qu'elle colle au score annoncé, sinon on l'ignore (le score reste valable).
+const PAS_TRACE = 0.2;
+function traceValide(tr, score, duree) {
+  if (!tr || !Array.isArray(tr.y) || !Array.isArray(tr.s)) return null;
+  const { y, s } = tr, n = y.length;
+  if (n < 10 || n !== s.length || n > 6000 || n * PAS_TRACE > duree / 1000 + 2) return null;
+  if (s[n - 1] !== score || score > n * PAS_TRACE * 40 + 20) return null;
+  for (let i = 0; i < n; i++) {
+    if (!Number.isInteger(y[i]) || y[i] < 0 || y[i] > 255 || !Number.isInteger(s[i]) || s[i] < 0) return null;
+    if (i && (s[i] < s[i - 1] || s[i] - s[i - 1] > 60)) return null;
+  }
+  return JSON.stringify({ y, s });
+}
+
+// Le fantôme : la trajectoire du meilleur score qui en a une
+async function fantomeLire(env) {
+  await assurerTables(env);
+  const r = await env.DB.prepare('SELECT pseudo, score, trace FROM scores WHERE trace IS NOT NULL ORDER BY score DESC, cree ASC LIMIT 1').first();
+  return json(r ? { pseudo: r.pseudo, score: r.score, pas: PAS_TRACE, ...lireJSON(r.trace, {}) } : {}, { headers: { 'cache-control': 'public, max-age=30' } });
+}
+
+async function scoreEcrire(request, env) {
+  await assurerTables(env);
+  let c = {}; try { c = await request.json(); } catch {}
+  if (c.site) return json({ ok: true }); // piège à robots
+  const pseudo = nettoyer(c.pseudo, 16), score = Math.round(+c.score), duree = Math.round(+c.duree);
+  if (!pseudo) return erreur('Choisis un pseudo.');
+  if (!Number.isFinite(score) || score < 1 || score > 100000) return erreur('Score invalide.');
+  // Vraisemblance : une partie ne peut pas rapporter plus de ~40 points par seconde jouée
+  if (!Number.isFinite(duree) || duree < 3000 || score > duree / 1000 * 40 + 20) return erreur('Score invalide.');
+  if (await tropTot(env, 'score:' + await empreinte(request, env), 20e3)) return erreur('Attends quelques secondes avant de renvoyer un score.', 429);
+  const trace = traceValide(c.trace, score, duree);
+  await env.DB.prepare('INSERT INTO scores (pseudo, score, cree, trace) VALUES (?, ?, ?, ?)').bind(pseudo, score, Date.now(), trace).run();
+  // On ne garde que les 200 meilleurs
+  await env.DB.prepare('DELETE FROM scores WHERE id NOT IN (SELECT id FROM scores ORDER BY score DESC, cree ASC LIMIT 200)').run();
+  // Les trajectoires ne servent qu'au fantôme : on ne les garde que pour le top 10
+  await env.DB.prepare('UPDATE scores SET trace = NULL WHERE trace IS NOT NULL AND id NOT IN (SELECT id FROM scores ORDER BY score DESC, cree ASC LIMIT 10)').run();
+  const rang = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE score > ?').bind(score).first('n');
+  return json({ ok: true, rang: (rang || 0) + 1 });
 }
 
 /* ================= Page d'accueil personnalisée ================= */
@@ -1533,6 +1684,10 @@ export default {
         if (pathname === '/api/vue' && m === 'POST') return await vue(request, env);
         if (pathname === '/api/galerie' && m === 'GET') return await galerie(env);
         if (pathname === '/api/photos-accueil' && m === 'GET') return await photosAccueil(env);
+        if (pathname === '/api/plongees' && m === 'GET') return await plongeesPubliques(env);
+        if (pathname === '/api/scores' && m === 'GET') return await scoresLire(env);
+        if (pathname === '/api/scores/fantome' && m === 'GET') return await fantomeLire(env);
+        if (pathname === '/api/scores' && m === 'POST') return await scoreEcrire(request, env);
         if (pathname === '/api/admin' || pathname === '/api/fichiers' || pathname.startsWith('/api/admin/')) {
           const refus = await gardeAdmin(request, env, ctx); if (refus) return refus;
           // Première connexion réussie sur cet appareil : il devient « de confiance »

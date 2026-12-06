@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Honu, le jeu · Landry</title>
+<meta name="description" content="Guide la honu dans le lagon de Tahiti : mange les méduses, évite les déchets et remonte respirer. Un petit jeu de Landry.">
+<link rel="canonical" href="https://landrypf.com/jeu">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://landrypf.com/jeu">
+<meta property="og:title" content="Honu, le jeu · Landry">
+<meta property="og:description" content="Guide la tortue dans le lagon, mange les méduses, évite les déchets. Bats mon score !">
+<meta property="og:image" content="https://landrypf.com/partage.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#138A97">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" href="/icone-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Caveat:wght@600&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /*
+    IDÉE : Honu, un petit jeu du lagon. La tortue suit le doigt (ou la souris, ou les flèches),
+           mange les méduses, évite sacs plastiques, filets et hameçons, et doit remonter respirer.
+    COULEURS : le lagon du site, jaune soleil pour le score, rouge tifaifai pour les boutons.
+  */
+  :root { --lagon: #2EC4C6; --mape: #0D4D3A; --soleil: #FFC93C; --rouge: #B3212E; --papier: #FFFDF8; --encre: #14261F; --nuit: #071A33;
+    --menu-fond: #FFFDF8; --menu-texte: #0E5A66; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--nuit); color: #fff; font: 400 17px/1.5 "Instrument Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  .d { font-family: "Anybody", "Arial Narrow", sans-serif; font-weight: 900; font-variation-settings: "wdth" 72; text-transform: uppercase; letter-spacing: -.01em; }
+  .note { font-family: "Caveat", cursive; font-weight: 600; }
+  a { color: inherit; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 3px solid var(--soleil); outline-offset: 3px; }
+
+  .scene { position: relative; height: 100svh; min-height: 480px; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  /* Pendant la partie seulement, le doigt pilote la honu au lieu de faire défiler la page */
+  .scene.en-jeu { touch-action: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .retour { position: absolute; top: 18px; left: max(16px, 3vw); z-index: 5; color: var(--papier); text-decoration: none; font-size: 1.5rem; text-shadow: 0 2px 0 rgba(7,26,51,.25); }
+
+  /* Tableau de bord : air et score */
+  .hud { position: absolute; z-index: 4; left: 50%; top: 18px; translate: -50% 0; display: flex; align-items: center; gap: 14px; padding: .45rem .9rem; border-radius: 999px;
+    background: rgba(7,26,51,.42); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .hud[hidden] { display: none; }
+  .air { display: flex; align-items: center; gap: .45rem; font-size: .875rem; font-weight: 600; }
+  .air-barre { width: clamp(70px, 18vw, 140px); height: 10px; border-radius: 10px; background: rgba(255,255,255,.22); overflow: hidden; }
+  .air-barre i { display: block; height: 100%; width: calc(var(--air, 1) * 100%); background: #BFF3F0; border-radius: 10px; transition: background .2s; }
+  .air.bas .air-barre i { background: var(--soleil); animation: clignote .5s steps(2) infinite; }
+  @keyframes clignote { 50% { opacity: .35; } }
+  .score { font: 900 1.6rem/1 "Anybody", sans-serif; font-variation-settings: "wdth" 72; color: var(--soleil); min-width: 3ch; text-align: right; }
+  .pause { position: absolute; z-index: 5; top: 14px; right: calc(max(14px, 3vw) + 130px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(7,26,51,.42); color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .pause svg { width: 18px; height: 18px; fill: currentColor; }
+  .pause[hidden] { display: none; }
+  @media (max-width: 640px) { .pause { right: calc(max(14px, 3vw) + 110px); } .hud { top: 72px; } }
+
+  /* Écrans : départ, pause, fin */
+  .ecran { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 90px 18px 24px; background: rgba(7,26,51,.38); overflow-y: auto; }
+  .ecran[hidden] { display: none; }
+  .panneau { width: min(560px, 100%); background: var(--papier); color: var(--encre); border-radius: 26px; padding: clamp(20px, 4vw, 34px); box-shadow: 0 24px 60px rgba(0,0,0,.35); text-align: center; }
+  .panneau h1, .panneau h2 { margin: 0; color: #0E5A66; line-height: .85; }
+  .panneau h1 { font-size: clamp(4.5rem, 18vw, 8rem); }
+  .panneau h2 { font-size: clamp(2.6rem, 9vw, 4rem); }
+  .panneau .sous { margin: .4rem 0 1.2rem; font-size: 1.5rem; color: var(--rouge); rotate: -2deg; }
+  .regles { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .55rem; text-align: left; }
+  .regles li { display: flex; gap: .7rem; align-items: center; }
+  .regles svg { flex: none; width: 34px; height: 34px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 52px; padding: .7rem 1.6rem; border: 0; border-radius: 999px;
+    background: var(--rouge); color: var(--papier); font-weight: 600; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,.22); transition: transform .12s; text-decoration: none; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.22); }
+  .btn.clair { background: #E4F3F1; color: #0E5A66; }
+  .commandes { margin: 1rem 0 0; font-size: .875rem; color: #4A5A55; }
+  /* Fantôme : l'écart avec le record, à côté du score */
+  .ecart { font: 700 .85rem/1.1 "Instrument Sans", system-ui, sans-serif; color: #fff; white-space: nowrap; }
+  .ecart b { font-weight: 800; }
+  .ecart.devant b { color: #9CF0C8; } .ecart.derriere b { color: #FFC0B8; }
+  .ecart[hidden] { display: none; }
+  .choix-fantome { display: flex; align-items: center; justify-content: center; gap: .5rem; margin: .9rem 0 0; font-size: .9rem; font-weight: 600; cursor: pointer; }
+  .choix-fantome input { width: 1.15rem; height: 1.15rem; accent-color: var(--mape, #1593A0); }
+  .choix-fantome[hidden] { display: none; }
+  .resultat { margin: .6rem 0 .2rem; font: 900 clamp(3.5rem, 14vw, 5.5rem)/1 "Anybody", sans-serif; font-variation-settings: "wdth" 72; color: var(--rouge); font-variant-numeric: tabular-nums; }
+  .cause { margin: 0 0 1rem; font-size: 1.45rem; color: #253A35; }
+  .record { margin: 0 0 1rem; font-weight: 600; color: var(--mape); }
+  .envoi { display: flex; gap: 8px; margin: 0 0 1rem; }
+  .envoi input { flex: 1; min-width: 0; min-height: 52px; padding: 0 1rem; border: 1.5px solid #C9DAD6; border-radius: 999px; background: #fff; color: var(--encre); }
+  .envoi input:focus-visible { outline: 3px solid #0E5A66; outline-offset: 1px; }
+  .piege { position: absolute; left: -9999px; }
+  .message { min-height: 1.5em; margin: -.4rem 0 .8rem; font-size: .9375rem; color: var(--mape); }
+  .message.erreur { color: var(--rouge); }
+  .boutons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+  /* Classement */
+  .classement { max-width: 620px; margin: 0 auto; padding: 12vh 18px 10vh; }
+  .classement h2 { margin: 0 0 .2em; font-size: clamp(2.6rem, 9vw, 4.5rem); line-height: .9; }
+  .classement .note { margin: 0 0 1.4rem; font-size: 1.45rem; opacity: .9; }
+  .classement ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: rang; }
+  .classement li { counter-increment: rang; display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center; gap: .6rem; padding: .7rem 1rem; border-radius: 14px; background: rgba(255,255,255,.08); }
+  .classement li::before { content: counter(rang); font: 900 1.4rem/1 "Anybody", sans-serif; color: rgba(255,255,255,.55); }
+  .classement li:nth-child(1)::before { color: var(--soleil); }
+  .classement li.moi { background: rgba(255,201,60,.18); box-shadow: inset 0 0 0 1.5px var(--soleil); }
+  .classement b { font-variant-numeric: tabular-nums; color: var(--soleil); }
+  .classement .vide { opacity: .8; }
+  .pied { text-align: center; padding: 0 18px 8vh; font-size: .9375rem; display: flex; justify-content: center; flex-wrap: wrap; gap: .4rem 1.2rem; }
+  .pied a { opacity: .85; }
+</style>
+</head>
+<body>
+<div class="scene" id="scene">
+  <canvas id="jeu" aria-label="Le lagon : la honu nage vers la droite" role="img"></canvas>
+  <a class="retour d" href="/">Landry</a>
+  <div class="hud" id="hud" hidden>
+    <span class="air" id="air"><span>Air</span><span class="air-barre"><i></i></span></span>
+    <span class="score" id="score" aria-live="off">0</span>
+    <span class="ecart" id="ecart" hidden></span>
+  </div>
+  <button class="pause" id="btn-pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+
+  <!-- Départ -->
+  <div class="ecran" id="ecran-depart">
+    <div class="panneau">
+      <h1 class="d">Honu</h1>
+      <p class="sous note">aide la tortue à traverser le lagon</p>
+      <ul class="regles">
+        <li><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M7 16a10 9 0 0 1 20 0Z" fill="#F7A8C8"/><path d="M10 17c0 6-2 9-2 11M14 17c0 6 1 8-1 11M19 17c0 6-1 8 1 11M24 17c0 6 2 9 2 11" stroke="#E07AA6" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span><b>Mange les méduses</b> : +10 points chacune</span></li>
+        <li><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M9 8h16l-2 20H11Z" fill="#E9EEF0" stroke="#9AAAB0" stroke-width="2" stroke-linejoin="round"/><path d="M13 8c0-3 8-3 8 0" stroke="#9AAAB0" stroke-width="2" fill="none"/></svg><span><b>Évite</b> les sacs plastiques, les filets et les hameçons</span></li>
+        <li><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="11" cy="20" r="5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="22" cy="12" r="3.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="24" cy="24" r="2.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/></svg><span><b>Remonte respirer</b> quand l'air baisse, mais ne traîne pas : là-haut, pas de points et des pirogues</span></li>
+      </ul>
+      <button class="btn" id="btn-jouer" type="button">Jouer</button>
+      <label class="choix-fantome" id="choix-fantome" hidden><input type="checkbox" id="avec-fantome" checked> <span id="texte-fantome">Nager contre le fantôme du record</span></label>
+      <p class="commandes">Au doigt ou à la souris : la honu suit. Au clavier : flèches ↑ ↓ (Espace pour la pause).</p>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div class="ecran" id="ecran-pause" hidden>
+    <div class="panneau"><h2 class="d">Pause</h2><p class="sous note">la honu fait la planche</p><button class="btn" id="btn-reprendre" type="button">Reprendre</button></div>
+  </div>
+
+  <!-- Fin -->
+  <div class="ecran" id="ecran-fin" hidden>
+    <div class="panneau" role="dialog" aria-labelledby="fin-titre">
+      <h2 class="d" id="fin-titre">Fin de la balade</h2>
+      <p class="resultat" id="fin-score">0</p>
+      <p class="cause note" id="fin-cause"></p>
+      <p class="record" id="fin-record"></p>
+      <form class="envoi" id="form-score" novalidate>
+        <label class="piege" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label>
+        <input name="pseudo" maxlength="16" autocomplete="nickname" placeholder="Ton pseudo" aria-label="Ton pseudo pour le classement" required>
+        <button class="btn" type="submit">Envoyer</button>
+      </form>
+      <p class="message" id="message" role="status"></p>
+      <div class="boutons"><button class="btn clair" id="btn-rejouer" type="button">Rejouer</button><a class="btn clair" href="#classement">Voir le classement</a></div>
+    </div>
+  </div>
+</div>
+
+<section class="classement" id="classement" aria-labelledby="t-classement">
+  <h2 class="d" id="t-classement">Classement</h2>
+  <p class="note">les 10 meilleures balades</p>
+  <ol id="liste-scores"><li class="vide" style="grid-template-columns:1fr">Chargement…</li></ol>
+</section>
+<p class="pied"><a href="/">Accueil</a><a href="/plongee">Carnet de plongée</a><a href="/galerie">Galerie</a><a href="/liens">Mes liens</a></p>
+
+<script src="menu.js"></script>
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const echappe = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lire = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+  const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+  const scene = $('#scene'), toile = $('#jeu'), ctx = toile.getContext('2d');
+  let L = 0, H = 0, dpr = 1;
+  const dimensionner = () => {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    L = scene.clientWidth; H = scene.clientHeight;
+    toile.width = Math.round(L * dpr); toile.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  addEventListener('resize', dimensionner); dimensionner();
+
+  /* ---------- État du jeu ---------- */
+  const SURFACE = () => H * 0.12;            // la bande où l'on respire
+  const FOND = () => H * 0.9;                 // le sable
+  let etat = 'depart', t = 0, debut = 0, vitesse = 0, distance = 0, points = 0, tempsSurface = 0, meduses = 0, air = 1, objets = [], prochain = 0, decor = [];
+  const honu = { x: 0, y: 0, cible: 0, vy: 0, angle: 0, rayon: 22 };
+  let record = +lire('honu-record', 0) || 0;
+  // Les points de distance ne comptent que sous l'eau : rester à la surface ne rapporte rien
+  const scoreActuel = () => Math.floor(points / 60) + meduses * 10;
+
+  /* ---------- Fantôme ----------
+     Chaque partie note la position de la honu et le score, 5 fois par seconde.
+     Le fantôme rejoue la partie du record : il nage devant si le record a plus de points au même moment, derrière sinon. */
+  const PAS = 0.2;
+  let trace = { y: [], s: [] }, horlogeTrace = 0, fantome = null, fantomeActif = false, depasse = false;
+  const noter = () => { trace.y.push(Math.round(clamp(honu.y / H, 0, 1) * 255)); trace.s.push(scoreActuel()); };
+  const fantomeLocal = () => { try { const f = JSON.parse(lire('honu-fantome', 'null')); return f && f.y && f.s ? { pseudo: 'Ton record', ...f } : null; } catch { return null; } };
+  const choisirFantome = (enLigne) => {
+    const perso = fantomeLocal();
+    fantome = [enLigne, perso].filter(f => f && Array.isArray(f.y) && f.y.length > 9).sort((a, b) => b.score - a.score)[0] || null;
+    $('#choix-fantome').hidden = !fantome;
+    if (fantome) $('#texte-fantome').textContent = `Nager contre le fantôme de ${fantome.pseudo} (${fantome.score.toLocaleString('fr-FR')} pts)`;
+  };
+  $('#avec-fantome').checked = lire('honu-sans-fantome', '') !== '1';
+  $('#avec-fantome').addEventListener('change', (e) => ecrire('honu-sans-fantome', e.target.checked ? '' : '1'));
+  choisirFantome(null);
+  fetch('/api/scores/fantome').then(r => r.ok ? r.json() : null).then(f => { if (f && f.y) choisirFantome(f); }).catch(() => {});
+  // Où en est le fantôme à l'instant t de la partie (position interpolée, score)
+  const etatFantome = () => {
+    const n = fantome.y.length, k = t / PAS;
+    if (k >= n - 1) return { fini: true, score: fantome.s[n - 1] };
+    const i = Math.floor(k), f = k - i;
+    return { y: (fantome.y[i] + (fantome.y[i + 1] - fantome.y[i]) * f) / 255 * H, score: fantome.s[i] };
+  };
+
+  const initialiser = () => {
+    t = 0; distance = 0; points = 0; tempsSurface = 0; meduses = 0; air = 1; objets = []; prochain = 0.8; vitesse = 170;
+    trace = { y: [], s: [] }; horlogeTrace = 0; depasse = false;
+    honu.x = Math.max(70, L * 0.22); honu.y = honu.cible = H * 0.45; honu.vy = 0;
+    honu.rayon = clamp(Math.min(L, H) * 0.035, 16, 26);
+    decor = Array.from({ length: 14 }, (_, i) => ({ x: i / 14 * L * 1.4, h: 30 + Math.random() * 70, type: i % 3, teinte: Math.random() }));
+  };
+  initialiser();
+
+  /* ---------- Commandes ---------- */
+  const viser = (y) => { honu.cible = clamp(y, SURFACE() * 0.35, FOND() - 10); };
+  scene.addEventListener('pointermove', (e) => { if (etat === 'jeu') viser(e.clientY - scene.getBoundingClientRect().top); });
+  scene.addEventListener('pointerdown', (e) => { if (etat === 'jeu' && !e.target.closest('button, a')) viser(e.clientY - scene.getBoundingClientRect().top); });
+  const touches = new Set();
+  addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'w', 's', 'z'].includes(e.key) && etat === 'jeu') { touches.add(e.key); e.preventDefault(); }
+    if (e.key === ' ' && (etat === 'jeu' || etat === 'pause') && !e.target.closest('input')) { e.preventDefault(); etat === 'jeu' ? pause() : reprendre(); }
+  });
+  addEventListener('keyup', (e) => touches.delete(e.key));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && etat === 'jeu') pause(); });
+
+  /* ---------- Apparition des objets ---------- */
+  const ajouterObjet = () => {
+    const s = SURFACE(), f = FOND(), niveau = Math.min(1, t / 90), r = Math.random();
+    const x = L + 60;
+    if (r < 0.42) objets.push({ type: 'meduse', x, y: s + 30 + Math.random() * (f - s - 60), r: 15, ph: Math.random() * 6 });
+    else if (r < 0.66) objets.push({ type: 'sac', x, y: s + 30 + Math.random() * (f - s - 60), r: 18, ph: Math.random() * 6 });
+    else if (r < 0.84) { const haut = 70 + Math.random() * (90 + niveau * 90); objets.push({ type: 'filet', x, y: f - haut, l: 46, h: haut, r: 0 }); }
+    else objets.push({ type: 'hamecon', x, y: s + 40 + Math.random() * (f - s) * 0.45, r: 12, ph: Math.random() * 6 });
+    prochain = Math.max(0.42, 1.15 - niveau * 0.7) * (0.7 + Math.random() * 0.6);
+  };
+
+  /* ---------- Boucle ---------- */
+  let avant = 0;
+  const pas = (ms) => {
+    const dt = Math.min(0.05, (ms - avant) / 1000 || 0); avant = ms;
+    if (etat === 'jeu') maj(dt);
+    dessiner(ms / 1000);
+    requestAnimationFrame(pas);
+  };
+
+  const finir = (cause) => {
+    etat = 'fin'; scene.classList.remove('en-jeu');
+    const score = scoreActuel(), duree = performance.now() - debut;
+    noter();   // dernier point : la trajectoire se termine sur le score final
+    const nouveau = score > record;
+    if (nouveau) { record = score; ecrire('honu-record', String(score)); if (trace.y.length > 9) ecrire('honu-fantome', JSON.stringify({ score, y: trace.y, s: trace.s })); }
+    if (nouveau || !fantome || score > fantome.score) choisirFantome(fantome && fantome.pseudo !== 'Ton record' ? fantome : null);
+    $('#fin-score').textContent = score.toLocaleString('fr-FR') + ' pts';
+    $('#fin-cause').textContent = cause;
+    $('#fin-record').textContent = nouveau ? '🎉 Nouveau record perso !' : `Ton record : ${record.toLocaleString('fr-FR')} pts`;
+    $('#form-score').hidden = score < 1; $('#message').textContent = ''; $('#message').className = 'message';
+    $('#form-score').dataset.score = score; $('#form-score').dataset.duree = Math.round(duree);
+    traceEnvoi = { y: trace.y, s: trace.s };
+    $('#form-score').pseudo.value = lire('honu-pseudo', '');
+    $('#hud').hidden = true; $('#btn-pause').hidden = true;
+    $('#ecran-fin').hidden = false;
+    setTimeout(() => ($('#form-score').pseudo.value ? $('#btn-rejouer') : $('#form-score').pseudo).focus({ preventScroll: true }), 50);
+  };
+
+  const touche = (o) => {
+    if (o.type === 'vaa') return honu.y < SURFACE() + honu.rayon * 0.4 && honu.x + honu.rayon > o.x - o.l / 2 && honu.x - honu.rayon < o.x + o.l / 2;
+    if (o.type === 'filet') return honu.x + honu.rayon * 0.8 > o.x && honu.x - honu.rayon * 0.8 < o.x + o.l && honu.y + honu.rayon * 0.6 > o.y;
+    return Math.hypot(o.x - honu.x, o.y - honu.y) < o.r + honu.rayon * 0.75;
+  };
+
+  const maj = (dt) => {
+    t += dt;
+    vitesse = 170 + Math.min(t, 120) * 2.2;
+    distance += vitesse * dt;
+    const aLaSurface = honu.y < SURFACE();
+    if (!aLaSurface) points += vitesse * dt;
+    // Déplacement : la honu suit la cible en douceur (ou les flèches)
+    if (touches.has('ArrowUp') || touches.has('w') || touches.has('z')) viser(honu.cible - 420 * dt);
+    if (touches.has('ArrowDown') || touches.has('s')) viser(honu.cible + 420 * dt);
+    const ancien = honu.y;
+    honu.y += (honu.cible - honu.y) * Math.min(1, dt * 7);
+    honu.vy = (honu.y - ancien) / Math.max(dt, 0.001);
+    honu.angle = clamp(honu.vy / 900, -0.45, 0.45);
+    // Air : il baisse sous l'eau, remonte vite à la surface
+    if (aLaSurface) air = Math.min(1, air + dt * 0.55);
+    else air -= dt / 11;
+    // Qui traîne à la surface croise une pirogue : on respire, puis on replonge
+    tempsSurface = aLaSurface ? tempsSurface + dt : 0;
+    if (tempsSurface > 2.2 && !objets.some(o => o.type === 'vaa')) objets.push({ type: 'vaa', x: L + 80, y: SURFACE() - 6, l: Math.max(110, L * 0.12), r: 0 });
+    if (air <= 0) return finir("La honu a manqué d'air… pense à remonter respirer !");
+    // Objets
+    prochain -= dt; if (prochain <= 0) ajouterObjet();
+    for (const o of objets) {
+      o.x -= vitesse * dt * (o.type === 'meduse' ? 0.82 : o.type === 'vaa' ? 1.9 : 1);
+      if (o.type === 'meduse' || o.type === 'sac') o.y += Math.sin(t * 2 + o.ph) * 18 * dt;
+      if (!o.fini && touche(o)) {
+        if (o.type === 'meduse') { o.fini = true; meduses++; bulles(o.x, o.y, '#F7A8C8'); if (navigator.vibrate) navigator.vibrate(8); }
+        else return finir({ sac: 'Oh non, un sac plastique… la honu l\'a pris pour une méduse.', filet: 'Prise dans un filet fantôme. Il en traîne trop dans l\'océan.', hamecon: 'Accrochée à un hameçon. Ouch.', vaa: 'Bousculée par une pirogue ! La surface, c\'est pour respirer, pas pour flâner.' }[o.type]);
+      }
+    }
+    objets = objets.filter(o => !o.fini && o.x > -120);
+    for (const d of decor) { d.x -= vitesse * dt * 0.55; if (d.x < -120) { d.x += L * 1.4; d.h = 30 + Math.random() * 70; } }
+    for (const b of eclats) { b.y -= 40 * dt; b.vie -= dt; }
+    eclats = eclats.filter(b => b.vie > 0);
+    // Trajectoire (pour le fantôme des prochaines parties)
+    horlogeTrace += dt;
+    while (horlogeTrace >= PAS) { horlogeTrace -= PAS; noter(); }
+    // Écart avec le fantôme
+    if (fantomeActif) {
+      const f = etatFantome(), e = scoreActuel() - f.score, ec = $('#ecart');
+      if (f.fini && e > 0 && !depasse) { depasse = true; bulles(honu.x, honu.y, '#FFC93C'); bulles(honu.x + 20, honu.y - 10, '#FFC93C'); if (navigator.vibrate) navigator.vibrate([20, 40, 20]); }
+      ec.innerHTML = depasse ? `<b>Record de ${echappe(fantome.pseudo)} battu !</b>` : `${echappe(fantome.pseudo)} <b>${e > 0 ? '+' : e < 0 ? '−' : '±'}${Math.abs(e).toLocaleString('fr-FR')}</b>`;
+      ec.className = 'ecart ' + (e >= 0 ? 'devant' : 'derriere');
+    }
+    // Tableau de bord
+    $('#score').textContent = scoreActuel().toLocaleString('fr-FR');
+    $('#air').style.setProperty('--air', air.toFixed(3));
+    $('#air').classList.toggle('bas', air < 0.28);
+  };
+
+  let eclats = [];
+  const bulles = (x, y, c) => { for (let i = 0; i < 6; i++) eclats.push({ x: x + (Math.random() - .5) * 30, y: y + (Math.random() - .5) * 20, r: 2 + Math.random() * 4, vie: .6 + Math.random() * .4, c }); };
+
+  /* ---------- Dessin ---------- */
+  const dessiner = (s) => {
+    const sf = SURFACE(), fd = FOND();
+    // Eau
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#9BE6E3'); g.addColorStop(0.12, '#4FD0CF'); g.addColorStop(0.55, '#1593A0'); g.addColorStop(1, '#0B4F6B');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, L, H);
+    // Rayons de soleil
+    ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = '#fff';
+    for (let i = 0; i < 6; i++) {
+      const x = ((i * 260 - distance * 0.08) % (L + 300) + L + 300) % (L + 300) - 150;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 70, 0); ctx.lineTo(x + 230, H * 0.8); ctx.lineTo(x + 140, H * 0.8); ctx.fill();
+    }
+    ctx.restore();
+    // Surface : la ligne d'eau qui ondule, et l'air au-dessus
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(0, 0, L, sf);
+    ctx.beginPath(); ctx.moveTo(0, sf);
+    for (let x = 0; x <= L; x += 16) ctx.lineTo(x, sf + Math.sin(x / 38 + s * 2.4) * 4);
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5; ctx.stroke();
+    if (etat === 'jeu' && air < 0.4) { ctx.fillStyle = `rgba(255,201,60,${(0.25 + Math.sin(s * 8) * 0.12).toFixed(2)})`; ctx.fillRect(0, 0, L, sf); }
+    // Récif au fond
+    for (const d of decor) {
+      ctx.fillStyle = ['#E46A6A', '#F2A25C', '#7B5EA7'][d.type]; ctx.globalAlpha = 0.55 + d.teinte * 0.3;
+      if (d.type === 0) { ctx.beginPath(); ctx.ellipse(d.x, fd + 6, 34, d.h * 0.6, 0, Math.PI, 0); ctx.fill(); }
+      else if (d.type === 1) { for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.roundRect(d.x + k * 11 - 4, fd - d.h * (1 - Math.abs(k) * 0.2), 8, d.h, 4); ctx.fill(); } }
+      else { ctx.beginPath(); ctx.moveTo(d.x - 30, fd + 4); ctx.quadraticCurveTo(d.x, fd - d.h * 1.2, d.x + 30, fd + 4); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = '#E9D7A8'; ctx.fillRect(0, fd, L, H - fd);
+    ctx.fillStyle = '#D9C391'; for (let x = (-distance * 0.9) % 40; x < L; x += 40) { ctx.beginPath(); ctx.ellipse(x, fd + 10, 10, 2.5, 0, 0, Math.PI * 2); ctx.fill(); }
+    // Objets
+    for (const o of objets) dessinerObjet(o, s);
+    // Éclats de bulles
+    for (const b of eclats) { ctx.globalAlpha = Math.max(0, b.vie); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    // Le fantôme du record : décalé vers l'avant s'il a plus de points au même moment, vers l'arrière sinon
+    if (fantomeActif && (etat === 'jeu' || etat === 'pause')) {
+      const f = etatFantome();
+      if (!f.fini) {
+        const fx = clamp(honu.x + (f.score - scoreActuel()) * 2.2, honu.rayon * 1.5, L - honu.rayon * 2);
+        ctx.save(); ctx.globalAlpha = 0.38; ctx.filter = 'grayscale(1) brightness(1.6)';
+        dessinerHonu(fx, f.y, 0, s + 1.3, honu.rayon);
+        ctx.restore();
+        ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = '#fff'; ctx.font = '600 12px "Instrument Sans", system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(fantome.pseudo, fx, f.y - honu.rayon - 8); ctx.restore();
+      }
+    }
+    // La honu
+    dessinerHonu(honu.x, etat === 'depart' ? H * 0.45 + Math.sin(s * 1.6) * 10 : honu.y, etat === 'jeu' ? honu.angle : Math.sin(s * 1.6) * 0.08, s, honu.rayon);
+  };
+
+  const dessinerObjet = (o, s) => {
+    ctx.save();
+    if (o.type === 'meduse') {
+      ctx.translate(o.x, o.y);
+      const p = 1 + Math.sin(s * 4 + o.ph) * 0.08;
+      ctx.strokeStyle = 'rgba(224,122,166,.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 5, 2); ctx.quadraticCurveTo(k * 5 + Math.sin(s * 5 + k) * 6, 14, k * 4, 26); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(247,168,200,.92)'; ctx.beginPath(); ctx.ellipse(0, 0, 16 * p, 13 / p, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-5, -6, 4, 3, -0.4, 0, Math.PI * 2); ctx.fill();
+    } else if (o.type === 'sac') {
+      ctx.translate(o.x, o.y); ctx.rotate(Math.sin(s * 2 + o.ph) * 0.25);
+      ctx.fillStyle = 'rgba(236,242,244,.82)'; ctx.strokeStyle = 'rgba(150,170,176,.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-14, -10); ctx.lineTo(14, -10); ctx.quadraticCurveTo(18 + Math.sin(s * 3) * 3, 8, 10, 20); ctx.lineTo(-10, 20); ctx.quadraticCurveTo(-18, 8, -14, -10); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-8, -10); ctx.quadraticCurveTo(-8, -22, 0, -22); ctx.quadraticCurveTo(8, -22, 8, -10); ctx.stroke();
+    } else if (o.type === 'filet') {
+      ctx.strokeStyle = 'rgba(30,45,50,.75)'; ctx.lineWidth = 1.6;
+      for (let x = 0; x <= o.l; x += 11.5) { ctx.beginPath(); ctx.moveTo(o.x + x, o.y); ctx.lineTo(o.x + x + Math.sin(s * 2 + x) * 3, o.y + o.h); ctx.stroke(); }
+      for (let y = 0; y <= o.h; y += 11.5) { ctx.beginPath(); ctx.moveTo(o.x, o.y + y); ctx.lineTo(o.x + o.l, o.y + y); ctx.stroke(); }
+      ctx.fillStyle = '#F2A25C'; ctx.beginPath(); ctx.arc(o.x + o.l / 2, o.y - 6, 7, 0, Math.PI * 2); ctx.fill();
+    } else if (o.type === 'vaa') {
+      // Va'a : coque rouge, balancier, deux rameurs
+      const x = o.x, y = o.y, l = o.l;
+      ctx.fillStyle = '#B3212E'; ctx.beginPath(); ctx.moveTo(x - l / 2, y - 6); ctx.quadraticCurveTo(x, y + 16, x + l / 2, y - 8); ctx.lineTo(x + l / 2 - 8, y - 4); ctx.quadraticCurveTo(x, y + 8, x - l / 2 + 6, y - 4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#5A3A1E'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - l * 0.15, y - 2); ctx.lineTo(x - l * 0.1, y - 22); ctx.moveTo(x + l * 0.2, y - 2); ctx.lineTo(x + l * 0.25, y - 22); ctx.stroke();
+      ctx.fillStyle = '#FFFDF8'; ctx.beginPath(); ctx.ellipse(x, y - 24, l * 0.28, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#14261F'; [-0.25, 0.1].forEach(k => { ctx.beginPath(); ctx.arc(x + k * l, y - 14, 5, 0, Math.PI * 2); ctx.fill(); });
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + l / 2, y); ctx.quadraticCurveTo(x + l / 2 + 20, y + 4, x + l / 2 + 40, y); ctx.stroke();
+    } else if (o.type === 'hamecon') {
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(o.x, 0); ctx.lineTo(o.x, o.y - 10); ctx.stroke();
+      ctx.strokeStyle = '#C9D1D4'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(o.x, o.y - 12); ctx.lineTo(o.x, o.y + 4); ctx.arc(o.x - 7, o.y + 4, 7, 0, Math.PI * 0.95); ctx.stroke();
+      ctx.fillStyle = '#E46A6A'; ctx.beginPath(); ctx.arc(o.x - 13, o.y + 2, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const dessinerHonu = (x, y, angle, s, r) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    const rame = Math.sin(s * 6) * 0.45, peau = '#7CB342', peauF = '#5E8F2E';
+    ctx.fillStyle = peau;
+    // Nageoires (elles rament)
+    const nageoire = (px, py, rot, l, w) => { ctx.save(); ctx.translate(px, py); ctx.rotate(rot); ctx.beginPath(); ctx.ellipse(l / 2, 0, l / 2, w, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); };
+    ctx.fillStyle = peauF; nageoire(r * 0.45, r * 0.45, 0.9 + rame, r * 1.15, r * 0.24); nageoire(-r * 0.6, r * 0.45, 2.3 - rame * 0.6, r * 0.7, r * 0.18);
+    // Tête
+    ctx.fillStyle = peau; ctx.beginPath(); ctx.ellipse(r * 1.15, -r * 0.05, r * 0.42, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#14261F'; ctx.beginPath(); ctx.arc(r * 1.3, -r * 0.12, r * 0.07, 0, Math.PI * 2); ctx.fill();
+    // Carapace
+    ctx.fillStyle = '#6B4F2A'; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#A57A3E'; ctx.beginPath(); ctx.ellipse(0, -r * 0.05, r * 0.86, r * 0.58, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#6B4F2A'; ctx.lineWidth = Math.max(1.5, r * 0.08);
+    ctx.beginPath(); ctx.moveTo(-r * 0.3, -r * 0.6); ctx.lineTo(-r * 0.3, r * 0.5); ctx.moveTo(r * 0.3, -r * 0.6); ctx.lineTo(r * 0.3, r * 0.5); ctx.moveTo(-r * 0.86, 0); ctx.lineTo(r * 0.86, 0); ctx.stroke();
+    // Nageoire avant, au-dessus de la carapace
+    ctx.fillStyle = peau; nageoire(r * 0.4, -r * 0.35, -0.9 - rame, r * 1.2, r * 0.26);
+    ctx.restore();
+  };
+
+  /* ---------- Écrans ---------- */
+  const lancer = () => {
+    initialiser(); etat = 'jeu'; debut = performance.now(); scene.classList.add('en-jeu');
+    ['#ecran-depart', '#ecran-fin', '#ecran-pause'].forEach(e => $(e).hidden = true);
+    $('#hud').hidden = false; $('#btn-pause').hidden = false;
+    $('#score').textContent = '0';
+    fantomeActif = !!fantome && $('#avec-fantome').checked;
+    $('#ecart').hidden = !fantomeActif; $('#ecart').textContent = '';
+    scrollTo({ top: 0 });
+  };
+  const pause = () => { if (etat !== 'jeu') return; etat = 'pause'; $('#ecran-pause').hidden = false; $('#btn-reprendre').focus({ preventScroll: true }); };
+  const reprendre = () => { if (etat !== 'pause') return; etat = 'jeu'; $('#ecran-pause').hidden = true; avant = performance.now(); };
+  $('#btn-jouer').addEventListener('click', lancer);
+  $('#btn-rejouer').addEventListener('click', lancer);
+  $('#btn-pause').addEventListener('click', pause);
+  $('#btn-reprendre').addEventListener('click', reprendre);
+
+  /* ---------- Classement ---------- */
+  let monScore = null, traceEnvoi = null;
+  const chargerScores = () => fetch('/api/scores').then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+    const l = d.scores || [];
+    $('#liste-scores').innerHTML = l.length ? l.map(s => `<li${monScore && s.pseudo === monScore.pseudo && s.score === monScore.score ? ' class="moi"' : ''}><span>${echappe(s.pseudo)}</span><b>${s.score.toLocaleString('fr-FR')} pts</b></li>`).join('')
+      : '<li class="vide" style="grid-template-columns:1fr">Personne n\'a encore joué. À toi la première place !</li>';
+  }).catch(() => { $('#liste-scores').innerHTML = '<li class="vide" style="grid-template-columns:1fr">Classement indisponible pour l\'instant.</li>'; });
+  chargerScores();
+
+  $('#form-score').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, pseudo = f.pseudo.value.trim(), msg = $('#message');
+    if (!pseudo) { msg.textContent = 'Choisis un pseudo.'; msg.className = 'message erreur'; f.pseudo.focus(); return; }
+    ecrire('honu-pseudo', pseudo);
+    const bouton = f.querySelector('button'); bouton.disabled = true;
+    try {
+      const r = await fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pseudo, score: +f.dataset.score, duree: +f.dataset.duree, site: f.site.value, trace: traceEnvoi }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.erreur || 'Envoi impossible pour l\'instant.');
+      monScore = { pseudo, score: +f.dataset.score };
+      msg.textContent = d.rang ? `Envoyé ! Tu es ${d.rang === 1 ? '1er 🏆' : d.rang + 'e'} du classement.` : 'Envoyé !'; msg.className = 'message';
+      f.hidden = true; chargerScores();
+    } catch (err) { msg.textContent = err.message; msg.className = 'message erreur'; }
+    finally { bouton.disabled = false; }
+  });
+
+  requestAnimationFrame((ms) => { avant = ms; requestAnimationFrame(pas); });
+  try { navigator.sendBeacon('/api/vue', new Blob([JSON.stringify({ page: 'jeu' })], { type: 'application/json' })); } catch {}
+}
+</script>
+</body>
+</html>

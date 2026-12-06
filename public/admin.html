@@ -56,13 +56,13 @@
   .btn-loupe { display: none !important; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; background: #F0EBE4; color: var(--encre); font-size: 1.15rem; border-radius: 10px; margin-left: auto; }
 
   /* Onglets du haut (ordinateur) */
-  nav.onglets { display: flex; gap: 2px; overflow-x: auto; max-width: var(--largeur, 760px); margin: 0 auto; scrollbar-width: none; }
+  nav.onglets { display: flex; flex-wrap: wrap; column-gap: 2px; max-width: var(--largeur, 760px); margin: 0 auto; }
   nav.onglets::-webkit-scrollbar { display: none; }
   nav.onglets a, .barre-bas a { color: #6A6058; text-decoration: none; font-weight: 600; }
   nav.onglets a:hover { color: var(--encre); }
-  nav.onglets a { flex: none; font-size: .95rem; padding: 10px 12px; margin-bottom: -1px; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav.onglets a { flex: none; font-size: .92rem; padding: 10px 8px; margin-bottom: -1px; border-bottom: 3px solid transparent; white-space: nowrap; }
   nav.onglets a.actif { color: var(--rouge); border-bottom-color: var(--rouge); }
-  nav.onglets a:first-child { margin-left: -12px; }
+  nav.onglets a:first-child { margin-left: -8px; }
   .pastille { display: inline-block; min-width: 1.3em; padding: 0 .35em; margin-left: .3em; border-radius: 999px; background: var(--rouge); color: #fff; font-size: .72rem; text-align: center; line-height: 1.5; }
 
   /* Barre du bas (téléphone) */
@@ -88,8 +88,10 @@
   .colonnes { display: grid; gap: 24px; }
   main { max-width: 760px; width: 100%; margin: 0 auto; }
   @media (min-width: 1100px) { body.avec-apercu { --largeur: 1180px; } body.avec-apercu .colonnes { grid-template-columns: minmax(0, 1fr) 360px; } body.avec-apercu main { margin: 0; } }
-  .sous-onglets { position: sticky; top: var(--haut-entete, 104px); z-index: 20; display: flex; gap: 6px; overflow-x: auto; padding: 12px 0 10px; background: var(--fond); scrollbar-width: none; }
+  .sous-onglets { position: sticky; top: var(--haut-entete, 104px); z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 10px; background: var(--fond); scrollbar-width: none; }
   .sous-onglets::-webkit-scrollbar { display: none; }
+  /* Au doigt on fait glisser la rangée ; à la souris elle passe à la ligne pour que tout reste cliquable */
+  @media (max-width: 720px) { .sous-onglets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
   .sous-onglets button { flex: none; min-height: 38px; padding: .3rem .95rem; border-radius: 999px; background: #EAE4DB; color: var(--encre); font-size: .9rem; }
   .sous-onglets button.actif { background: var(--encre); color: #fff; }
   section { padding-top: 6px; scroll-margin-top: calc(var(--haut-entete, 104px) + 60px); }
@@ -227,6 +229,17 @@
   .groupe-textes legend { font-weight: 700; margin-bottom: 4px; color: var(--rouge); }
   .compte { font-weight: 400; color: var(--doux); font-size: .8rem; }
   .statut-ligne { display: flex; gap: 8px; align-items: center; }
+  /* Carnet de plongée : espèces et photos à cocher */
+  .choix-especes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .choix-especes label { display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: .3rem .75rem; border: 1px solid var(--trait); border-radius: 999px; background: #fff; font-weight: 600; font-size: .875rem; cursor: pointer; }
+  .choix-especes label:has(input:checked) { border-color: var(--rouge); background: var(--rouge-pale); color: var(--rouge); }
+  .choix-especes input, .choix-photos input { position: absolute; opacity: 0; pointer-events: none; }
+  .choix-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .choix-photos label { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--trait); }
+  .choix-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .choix-photos label:has(input:checked) { box-shadow: 0 0 0 3px var(--rouge); }
+  .choix-photos label:has(input:checked)::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--rouge); color: #fff; display: grid; place-items: center; font-size: .8rem; font-weight: 700; }
+  .choix-photos label:has(input:focus-visible) { outline: 3px solid var(--rouge); outline-offset: 2px; }
   .idee { background: var(--rouge-pale); color: var(--rouge); border-radius: 999px; padding: .35rem .8rem; min-height: 36px; font-weight: 600; font-size: .875rem; }
   .piste { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; background: #fff; border-radius: 12px; padding: 8px; box-shadow: 0 1px 0 var(--trait); }
   .piste .champs { display: grid; gap: 6px; }
@@ -398,6 +411,49 @@
         <label class="interrupteur" style="margin-top:6px"><span>Une phrase au hasard à chaque visite<small>Désactivé : seule la première phrase s'affiche</small></span><span class="bascule"><input type="checkbox" id="statut-hasard"><span></span></span></label>
         <div class="ligne"><button id="statut-enregistrer">Enregistrer les phrases</button></div>
       </form>
+    </section>
+
+    <!-- ================= CARNET DE PLONGÉE ================= -->
+    <section data-onglet="plongee" data-nom="Carnet" id="s-plongees">
+      <h2>Carnet de plongée</h2>
+      <p class="aide">Chaque plongée apparaît sur <a href="/plongee" target="_blank" rel="noopener">landrypf.com/plongee</a>. Seuls la date et le spot sont obligatoires.</p>
+      <button class="ajouter" type="button" data-ouvre="form-plongee">+ Ajouter une plongée</button>
+      <form id="form-plongee" class="boite" novalidate hidden style="margin-bottom:12px">
+        <strong id="form-plongee-titre">Nouvelle plongée</strong>
+        <div class="grille deux" style="margin-top:10px">
+          <label>Date<input name="jour" type="date" required></label>
+          <label>Spot<input name="spot" maxlength="60" list="spots-connus" placeholder="ex. La vallée blanche" required></label>
+          <label>Île<input name="ile" maxlength="40" list="iles-connues" placeholder="ex. Tahiti"></label>
+          <label>Profondeur max (m)<input name="profondeur" inputmode="decimal" placeholder="ex. 24"></label>
+          <label>Durée (min)<input name="duree" inputmode="numeric" placeholder="ex. 52"></label>
+          <label>Eau (°C)<input name="temperature" inputmode="decimal" placeholder="ex. 27"></label>
+          <label>Visibilité (m)<input name="visibilite" inputmode="numeric" placeholder="ex. 30"></label>
+        </div>
+        <datalist id="spots-connus"></datalist>
+        <datalist id="iles-connues"><option value="Tahiti"><option value="Moorea"><option value="Rangiroa"><option value="Fakarava"><option value="Tikehau"><option value="Bora Bora"><option value="Raiatea"><option value="Huahine"></datalist>
+        <details class="options"><summary>Position sur la carte</summary>
+          <p class="aide" style="margin-top:8px">Un spot déjà utilisé reprend sa position tout seul. Sinon, au bord de l'eau, appuie sur « Ma position ».</p>
+          <div class="grille deux">
+            <label>Latitude<input name="lat" inputmode="decimal" placeholder="-17.53"></label>
+            <label>Longitude<input name="lon" inputmode="decimal" placeholder="-149.83"></label>
+          </div>
+          <div class="ligne"><button type="button" class="gris" id="plongee-position">📍 Ma position</button></div>
+        </details>
+        <h3 style="margin:14px 0 6px">Espèces croisées</h3>
+        <div class="choix-especes" id="choix-especes"></div>
+        <h3 style="margin:14px 0 6px">Photos <small style="font-weight:400;color:var(--doux)">(tes photos publiques, envoyées dans Fichiers)</small></h3>
+        <div class="choix-photos" id="choix-photos"></div>
+        <label style="margin-top:12px">Note<textarea name="note" maxlength="1500" rows="3" placeholder="Ce qui t'a marqué : un banc de carangues, le courant, la lumière…"></textarea></label>
+        <div class="ligne"><button id="btn-plongee">Ajouter</button><button type="button" class="gris" data-ferme="form-plongee">Annuler</button></div>
+        <p class="erreur" id="err-plongee" role="alert"></p>
+      </form>
+      <div class="liste" id="liste-plongees"></div>
+    </section>
+
+    <section data-onglet="plongee" data-nom="Jeu" id="s-scores">
+      <h2>Jeu Honu : meilleurs scores</h2>
+      <p class="aide">Le classement de <a href="/jeu" target="_blank" rel="noopener">landrypf.com/jeu</a>. Retire un score si un pseudo n'est pas correct.</p>
+      <div class="liste" id="liste-scores"></div>
     </section>
 
     <section data-onglet="bio" data-nom="Événement" id="s-evenement">
@@ -649,6 +705,13 @@
       </form>
     </section>
 
+    <section data-onglet="reglages" data-nom="Menu" id="s-menu">
+      <h2>Menu du site</h2>
+      <p class="aide">Glisse avec ⠿ pour changer l'ordre, et coupe l'interrupteur pour cacher une page du menu déroulant. Une page cachée reste accessible par son adresse.</p>
+      <div id="menu-pages" class="liste" data-tri="menu"></div>
+      <p class="erreur" id="err-menu" role="alert"></p>
+    </section>
+
     <section data-onglet="reglages" data-nom="Bannière" id="s-banniere">
       <h2>Bannière d'annonce</h2>
       <form id="form-banniere" class="boite" novalidate>
@@ -783,6 +846,7 @@
 <div class="toast" id="toast" role="status"><span id="toast-texte"></span><button type="button" id="toast-annuler" hidden>Annuler</button></div>
 
 <script src="icones.js"></script>
+<script src="especes.js"></script>
 <script src="cadre.js"></script>
 <script src="qr.js"></script>
 <script src="envoi.js"></script>
@@ -852,10 +916,11 @@
   const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ONGLETS = [
     { id: 'tableau', nom: 'Tableau de bord', court: 'Accueil', i: ic('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/>') },
-    { id: 'bio', nom: 'Page bio', court: 'Bio', i: ic('<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12M12 22c4.2 0 7-1.67 7-4.5-2.8 0-7 1.5-7 4.5ZM12 22c-4.2 0-7-1.67-7-4.5 2.8 0 7 1.5 7 4.5Z"/>') },
+    { id: 'bio', nom: 'Page bio', haut: 'Bio', court: 'Bio', i: ic('<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12M12 22c4.2 0 7-1.67 7-4.5-2.8 0-7 1.5-7 4.5ZM12 22c-4.2 0-7-1.67-7-4.5 2.8 0 7 1.5 7 4.5Z"/>') },
     { id: 'accueil', nom: "Page d'accueil", court: 'Site', i: ic('<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1"/>') },
     { id: 'fichiers', nom: 'Fichiers', court: 'Fichiers', i: ic('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>') },
     { id: 'messages', nom: 'Messages', court: 'Messages', i: ic('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>') },
+    { id: 'plongee', nom: 'Plongée et jeu', haut: 'Plongée', court: 'Plongée', i: ic('<path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><circle cx="17" cy="5" r="2"/>') },
     { id: 'outils', nom: 'Outils', court: 'Outils', i: ic('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>') },
     { id: 'reglages', nom: 'Réglages', court: 'Réglages', i: ic('<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>') },
     { id: 'tout', nom: 'Tout', court: 'Tout', i: ic('<path d="M4 6h16M4 12h16M4 18h16"/>') }
@@ -866,7 +931,7 @@
     s.insertAdjacentHTML('afterbegin', `<div class="titre-tout">${o.nom} › ${s.dataset.nom}</div>`);
   });
   const pastilleHTML = (id) => `<span class="pastille" data-pastille="${id}" hidden></span>`;
-  $('#onglets').innerHTML = ONGLETS.map(o => `<a href="#${o.id}" data-onglet="${o.id}">${o.nom}${pastilleHTML(o.id)}</a>`).join('');
+  $('#onglets').innerHTML = ONGLETS.map(o => `<a href="#${o.id}" data-onglet="${o.id}"${o.haut ? ` title="${o.nom}"` : ''}>${o.haut || o.nom}${pastilleHTML(o.id)}</a>`).join('');
   $('#barre-bas').innerHTML = ONGLETS.slice(0, 5).map(o => `<a href="#${o.id}" data-onglet="${o.id}"><span class="i" aria-hidden="true">${o.i}</span>${o.court}${pastilleHTML(o.id)}</a>`).join('')
     + `<button type="button" id="btn-plus" aria-expanded="false"><span class="i" aria-hidden="true">${ic('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</span>Plus</button>`;
   $('#feuille-plus').innerHTML = ONGLETS.slice(5).map(o => `<a href="#${o.id}">${o.i}${o.nom}</a>`).join('');
@@ -882,7 +947,7 @@
     document.body.classList.toggle('avec-apercu', onglet === 'bio' || tout);
     $('#btn-apercu').hidden = onglet !== 'bio';
     $$('[data-onglet]', $('#onglets')).concat($$('[data-onglet]', $('#barre-bas'))).forEach(a => a.classList.toggle('actif', a.dataset.onglet === onglet));
-    $('#btn-plus').classList.toggle('actif', ['reglages', 'tout'].includes(onglet));
+    $('#btn-plus').classList.toggle('actif', ['plongee', 'outils', 'reglages', 'tout'].includes(onglet));
     $('#feuille-plus').hidden = true;
     const mesSections = sections.filter(s => tout || s.dataset.onglet === onglet);
     sousActif = tout ? null : (mesSections.find(s => s.id === sous) || mesSections[0]).id;
@@ -966,9 +1031,14 @@
     const suivre = (ev) => {
       item.style.transform = `translateY(${ev.clientY - base}px)`;
       const milieu = ev.clientY;
-      const avant = item.previousElementSibling, apres = item.nextElementSibling;
-      if (avant && milieu < avant.getBoundingClientRect().top + avant.offsetHeight / 2) { liste.insertBefore(item, avant); base -= avant.offsetHeight + 8; item.style.transform = `translateY(${ev.clientY - base}px)`; }
-      else if (apres && milieu > apres.getBoundingClientRect().top + apres.offsetHeight / 2) { liste.insertBefore(apres, item); base += apres.offsetHeight + 8; item.style.transform = `translateY(${ev.clientY - base}px)`; }
+      // On passe autant de voisins qu'il faut (un geste rapide peut en sauter plusieurs d'un coup)
+      for (let n = 0; n < 200; n++) {
+        const avant = item.previousElementSibling, apres = item.nextElementSibling;
+        if (avant && milieu < avant.getBoundingClientRect().top + avant.offsetHeight / 2) { liste.insertBefore(item, avant); base -= avant.offsetHeight + 8; }
+        else if (apres && milieu > apres.getBoundingClientRect().top + apres.offsetHeight / 2) { liste.insertBefore(apres, item); base += apres.offsetHeight + 8; }
+        else break;
+        item.style.transform = `translateY(${ev.clientY - base}px)`;
+      }
     };
     addEventListener('pointermove', suivre); addEventListener('pointerup', lacher); addEventListener('pointercancel', lacher);
   });
@@ -1180,6 +1250,86 @@
         <div class="corps"><div class="titre">${NOMS_BLOCS[b.type][1]}${b.actif ? '' : ' (masqué)'}</div><small>${echappe(b.url)}</small></div>${trous('bloc', b.id)}
       </div>`).join('') : '<p class="vide">Aucun bloc pour l\'instant.</p>';
   };
+  // ----- Carnet de plongée -----
+  const fp = $('#form-plongee');
+  let plongeeEditee = null;
+  const ESP = Object.fromEntries((window.ESPECES || []).map(e => [e.k, e]));
+  const photosPlongee = () => D.fichiers.filter(f => f.type.startsWith('image/') && !f.protege && !f.expire && !f.album);
+  const spotsConnus = () => { const s = {}; D.plongees.forEach(p => { if (!s[p.spot.toLowerCase()]) s[p.spot.toLowerCase()] = p; }); return s; };
+  const remplirChoixPlongee = (especes = [], photos = []) => {
+    $('#choix-especes').innerHTML = (window.ESPECES || []).map(e => `<label><input type="checkbox" value="${e.k}"${especes.includes(e.k) ? ' checked' : ''}>${e.e} ${echappe(e.nom)}</label>`).join('');
+    const ph = photosPlongee();
+    $('#choix-photos').innerHTML = ph.length
+      ? ph.map(f => `<label title="${echappe(f.legende || f.nom)}"><input type="checkbox" value="${f.id}"${photos.includes(f.id) ? ' checked' : ''}><img src="${f.url}" alt="${echappe(f.legende || f.nom)}" loading="lazy"></label>`).join('')
+      : '<p class="vide">Aucune photo publique. Envoie-en d\'abord dans Fichiers.</p>';
+    $('#spots-connus').innerHTML = Object.values(spotsConnus()).map(p => `<option value="${echappe(p.spot)}">`).join('');
+  };
+  const finPlongee = () => { plongeeEditee = null; $('#form-plongee-titre').textContent = 'Nouvelle plongée'; $('#btn-plongee').textContent = 'Ajouter'; };
+  $('[data-ouvre="form-plongee"]').addEventListener('click', () => {
+    finPlongee(); remplirChoixPlongee();
+    setTimeout(() => { if (!fp.jour.value) fp.jour.value = new Date().toLocaleDateString('en-CA'); });
+  });
+  // Un spot déjà plongé reprend son île et sa position
+  fp.spot.addEventListener('change', () => {
+    const p = spotsConnus()[fp.spot.value.trim().toLowerCase()]; if (!p) return;
+    if (!fp.ile.value) fp.ile.value = p.ile || '';
+    if (!fp.lat.value && p.lat != null) { fp.lat.value = p.lat; fp.lon.value = p.lon; }
+  });
+  $('#plongee-position').addEventListener('click', () => {
+    if (!navigator.geolocation) return toast('Position indisponible sur cet appareil');
+    toast('Recherche de ta position…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { fp.lat.value = pos.coords.latitude.toFixed(5); fp.lon.value = pos.coords.longitude.toFixed(5); toast('Position ajoutée 📍'); },
+      () => toast("Position refusée ou introuvable"), { enableHighAccuracy: true, timeout: 15000 });
+  });
+  fp.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const coches = (zone) => $$('input:checked', $(zone)).map(i => i.value);
+    const v = (n) => fp[n].value.trim();
+    const corps = { action: plongeeEditee ? 'plongee_modifier' : 'plongee_ajouter', id: plongeeEditee, jour: v('jour'), spot: v('spot'), ile: v('ile'),
+      lat: v('lat'), lon: v('lon'), profondeur: v('profondeur'), duree: v('duree'), temperature: v('temperature'), visibilite: v('visibilite'),
+      especes: coches('#choix-especes'), photos: coches('#choix-photos'), note: fp.note.value };
+    const modif = !!plongeeEditee;
+    if (await action(corps, $('#err-plongee'))) { toast(modif ? 'Plongée modifiée' : 'Plongée ajoutée 🤿'); fermerForm('form-plongee'); finPlongee(); }
+  });
+  const dateLongue = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const afficherPlongees = () => {
+    D.plongees ||= [];
+    $('#liste-plongees').innerHTML = D.plongees.length ? D.plongees.map(p => `<div class="carte" data-id="${p.id}" id="item-plongee-${p.id}" style="align-items:flex-start">
+      <div class="ico">🤿</div>
+      <div class="corps"><div class="titre">${echappe(p.spot)}${p.ile ? ' · ' + echappe(p.ile) : ''}</div>
+        <small>${dateLongue(p.jour)}${p.profondeur != null ? ' · ' + nb(p.profondeur) + ' m' : ''}${p.duree ? ' · ' + p.duree + ' min' : ''}${p.lat == null ? ' · pas sur la carte' : ''}</small>
+        ${p.especes.slice(0, 5).map(k => ESP[k] ? `<span class="badge">${ESP[k].e} ${echappe(ESP[k].nom)}</span>` : '').join('')}${p.especes.length > 5 ? `<span class="badge">+${p.especes.length - 5}</span>` : ''}${p.photos.length ? `<span class="badge">${pluriel(p.photos.length, 'photo')}</span>` : ''}</div>
+      <div class="actions"><button type="button" class="petit gris" data-editer-plongee="${p.id}">Modifier</button><button type="button" class="petit gris" data-suppr-plongee="${p.id}" aria-label="Supprimer la plongée ${echappe(p.spot)}">✕</button></div>
+    </div>`).join('') : '<p class="vide">Aucune plongée pour l\'instant. Ajoute la première !</p>';
+  };
+  $('#liste-plongees').addEventListener('click', (e) => {
+    const ed = e.target.closest('[data-editer-plongee]'), su = e.target.closest('[data-suppr-plongee]');
+    if (su) { const id = +su.dataset.supprPlongee; supprimer({ action: 'plongee_supprimer', id }, $('#item-plongee-' + id), 'Plongée'); return; }
+    if (!ed) return;
+    const p = D.plongees.find(x => x.id === +ed.dataset.editerPlongee); if (!p) return;
+    plongeeEditee = p.id; fp.hidden = false; $('[data-ouvre="form-plongee"]').hidden = true;
+    ['jour', 'spot', 'ile', 'lat', 'lon', 'profondeur', 'duree', 'temperature', 'visibilite', 'note'].forEach(n => { fp[n].value = p[n] ?? ''; });
+    remplirChoixPlongee(p.especes, p.photos);
+    $('#form-plongee-titre').textContent = 'Modifier « ' + p.spot + ' »'; $('#btn-plongee').textContent = 'Enregistrer';
+    fp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // ----- Jeu : scores -----
+  const afficherScores = () => {
+    D.scores ||= [];
+    $('#liste-scores').innerHTML = D.scores.length ? D.scores.map((s, i) => `<div class="carte" id="item-score-${s.id}">
+      <div class="ico" style="font-weight:700">${i + 1}</div>
+      <div class="corps"><div class="titre">${echappe(s.pseudo)}</div><small>${dateFr(s.cree)}</small></div>
+      <span class="chiffre">${nb(s.score)} pts</span>
+      <button type="button" class="petit gris" data-suppr-score="${s.id}" aria-label="Retirer le score de ${echappe(s.pseudo)}">✕</button>
+    </div>`).join('') : '<p class="vide">Personne n\'a encore joué.</p>';
+  };
+  $('#liste-scores').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-suppr-score]'); if (!b) return;
+    const id = +b.dataset.supprScore; supprimer({ action: 'score_supprimer', id }, $('#item-score-' + id), 'Score');
+  });
+
   $('#form-bloc').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target; if (await action({ action: 'bloc_ajouter', url: f.url.value.trim() }, $('#err-bloc'))) { f.reset(); toast('Bloc ajouté'); } });
 
   /* =====================================================================
@@ -1910,6 +2060,32 @@
   $('#fermer-apercu').addEventListener('click', () => $('#fen-apercu').close());
 
   /* =====================================================================
+     Menu du site : ordre et pages affichées
+     ===================================================================== */
+  const NOMS_MENU = { accueil: 'Accueil', galerie: 'Galerie', plongee: 'Plongée', jeu: 'Jeu Honu', album: 'Album privé', liens: 'Mes liens' };
+  const AIDE_MENU = { jeu: 'Aussi accessible depuis la page Plongée', album: 'Protégé par mot de passe' };
+  // Tant que le site en ligne n'a pas la mise à jour, il n'envoie pas de menu : on part de l'ordre par défaut
+  let menuLocal = Object.keys(NOMS_MENU).map(cle => ({ cle, visible: true }));
+  let menuAffiche = [];
+  const enregistrerMenu = (liste) => { menuLocal = liste; return action({ action: 'menu', liste }, $('#err-menu')); };
+  const afficherMenu = () => {
+    const zone = $('#menu-pages');
+    menuAffiche = (D.menu?.length ? D.menu : menuLocal).map(m => ({ ...m }));
+    zone.innerHTML = menuAffiche.map(m => `<div class="carte${m.visible ? '' : ' eteint'}" data-id="${m.cle}">${poignee}
+        <div class="corps"><div class="titre">${NOMS_MENU[m.cle]}${m.visible ? '' : ' (caché)'}</div>${AIDE_MENU[m.cle] ? `<small>${AIDE_MENU[m.cle]}</small>` : ''}</div>
+        <label class="bascule" title="Afficher dans le menu"><input type="checkbox" data-cle="${m.cle}" ${m.visible ? 'checked' : ''} aria-label="Afficher ${NOMS_MENU[m.cle]} dans le menu"><span></span></label>
+      </div>`).join('');
+  };
+  $('#menu-pages').addEventListener('change', (e) => {
+    const m = menuAffiche.find(x => x.cle === e.target.dataset.cle); if (!m) return;
+    m.visible = e.target.checked;
+    if (!menuAffiche.some(x => x.visible)) { e.target.checked = m.visible = true; $('#err-menu').textContent = 'Garde au moins une page dans le menu.'; return; }
+    e.target.closest('.carte').classList.toggle('eteint', !m.visible);
+    enregistrerMenu(menuAffiche).then(ok => ok && toast(m.visible ? `${NOMS_MENU[m.cle]} affiché dans le menu` : `${NOMS_MENU[m.cle]} caché du menu`));
+  });
+  quandOrdre.menu = (cles) => enregistrerMenu(cles.map(k => menuAffiche.find(x => x.cle === k))).then(ok => ok && toast('Ordre enregistré'));
+
+  /* =====================================================================
      Chargement des données
      ===================================================================== */
   const charger = async () => {
@@ -1925,6 +2101,7 @@
     if (!$('#s-musique').contains(document.activeElement)) playlist = D.playlist.map(p => ({ ...p }));
     afficherTableau(); afficherVersion(); afficherStats(); afficherLiens(); afficherStatuts(); afficherPlaylist(); afficherBlocs();
     afficherEmplacements(); afficherTextes(); afficherFichiers(); afficherMessages(); afficherCourts(); afficherTheme(); afficherTransferts(); afficherNotes(); afficherDemandes(); afficherCorbeille();
+    afficherPlongees(); afficherScores(); afficherMenu();
     fdispo.querySelector(`[value="${D.disposition || 'infos'}"]`).checked = true;
     $(`#form-palette [value="${D.palette || 'auto'}"]`).checked = true;
     majPastilles();

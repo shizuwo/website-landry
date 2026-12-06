@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carnet de plongée · Landry</title>
+<meta name="description" content="Mes plongées à Tahiti et dans les îles : spots, profondeurs, et toutes les espèces croisées sous l'eau.">
+<link rel="canonical" href="https://landrypf.com/plongee">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://landrypf.com/plongee">
+<meta property="og:title" content="Carnet de plongée · Landry">
+<meta property="og:description" content="Mes plongées à Tahiti : spots, profondeurs et espèces croisées.">
+<meta property="og:image" content="https://landrypf.com/partage.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2EC4C6">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" href="/icone-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Caveat:wght@600&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /*
+    IDÉE : on descend sous l'eau en scrollant. L'eau fonce avec la profondeur, la jauge à gauche
+           indique où l'on est, et chaque plongée est notée sur une ardoise de plongeur.
+    COULEURS : du lagon clair de la surface au bleu nuit du tombant ; ardoise blanche ; jaune soleil pour les chiffres.
+    TYPO : Anybody (titres), Caveat (notes écrites sur l'ardoise), Instrument Sans (texte).
+  */
+  :root {
+    --lagon: #2EC4C6; --mape: #0D4D3A; --soleil: #FFC93C; --rouge: #B3212E; --papier: #FFFDF8; --encre: #14261F;
+    --ardoise: #F3FAF9; --nuit: #071A33;
+    --menu-fond: #FFFDF8; --menu-texte: #0E5A66;
+    --eau: #6FD3D3;
+  }
+  * { box-sizing: border-box; }
+  html { overflow-x: clip; scrollbar-color: var(--soleil) var(--nuit); }
+  body { margin: 0; color: #fff; background: var(--nuit); font: 400 17px/1.55 "Instrument Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  ::selection { background: var(--soleil); color: var(--nuit); }
+  .d { font-family: "Anybody", "Arial Narrow", sans-serif; font-weight: 900; font-variation-settings: "wdth" 72; text-transform: uppercase; letter-spacing: -.01em; }
+  .note { font-family: "Caveat", cursive; font-weight: 600; }
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--soleil); outline-offset: 3px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* L'eau : sa couleur suit la profondeur (JS), avec des rayons de soleil près de la surface */
+  .eau { position: fixed; inset: 0; z-index: -2; background: var(--eau); transition: background-color .2s linear; }
+  .rayons { position: fixed; inset: -10% -20% auto; height: 90vh; z-index: -1; pointer-events: none; opacity: var(--rayons, 1);
+    background: repeating-linear-gradient(100deg, rgba(255,255,255,0) 0 7%, rgba(255,255,255,.16) 9%, rgba(255,255,255,0) 12% 19%);
+    -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); animation: ondoie 9s ease-in-out infinite alternate; }
+  @keyframes ondoie { to { transform: translateX(4%) skewX(-4deg); } }
+  .bulles { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .bulles i { position: absolute; bottom: -20px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.55); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), rgba(255,255,255,0) 60%);
+    animation: monte linear infinite; }
+  @keyframes monte { to { transform: translate(var(--derive, 10px), -110vh); } }
+
+  /* Jauge de profondeur, comme un ordinateur de plongée */
+  .jauge { position: fixed; left: max(10px, 2vw); top: 50%; translate: 0 -50%; z-index: 20; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+  .jauge-tube { position: relative; width: 4px; height: 44vh; border-radius: 4px; background: rgba(255,255,255,.22); }
+  .jauge-tube b { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--p, 0) * 100%); border-radius: 4px; background: var(--soleil); }
+  .jauge-valeur { font: 600 .9375rem/1 "Instrument Sans", sans-serif; font-variant-numeric: tabular-nums; background: rgba(7,26,51,.55); padding: .35rem .55rem; border-radius: 8px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  @media (max-width: 700px) { .jauge-tube { height: 30vh; } }
+
+  .retour { position: absolute; top: 18px; left: max(16px, 3vw); z-index: 3; color: var(--nuit); text-decoration: none; font-size: 1.5rem; }
+  main { position: relative; padding: 0 max(18px, 6vw) 0 max(70px, 8vw); }
+
+  /* ================= Surface ================= */
+  .surface { position: relative; min-height: 100svh; display: grid; place-content: center; text-align: center; color: var(--nuit); padding: 14vh 0 18vh; }
+  .surface h1 { margin: 0; font-size: clamp(4rem, 15vw, 13rem); line-height: .82; }
+  .surface h1 span { display: block; }
+  .surface h1 .bas { color: #fff; text-shadow: 0 4px 0 rgba(7,26,51,.18); }
+  .surface .sous { margin: 1.2rem 0 0; font-size: clamp(1.4rem, 3vw, 2rem); rotate: -2deg; }
+  .descends { position: absolute; left: 50%; bottom: 7vh; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: 1.3rem; }
+  .descends svg { width: 28px; height: 44px; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(8px); } }
+
+  section { max-width: 1100px; margin: 0 auto; padding: 14vh 0; }
+  h2 { margin: 0 0 .3em; font-size: clamp(2.6rem, 8vw, 5.5rem); line-height: .88; }
+  h2 + .note { margin: 0 0 2.2rem; font-size: clamp(1.3rem, 2.4vw, 1.7rem); opacity: .9; rotate: -1deg; }
+
+  /* ================= Chiffres ================= */
+  .chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(12px, 3vw, 40px); margin: 0; }
+  .chiffres div { margin: 0; }
+  .chiffres dt { font-size: .9375rem; opacity: .85; }
+  .chiffres dd { margin: 0; font-size: clamp(3rem, 9vw, 6.5rem); line-height: .9; color: var(--soleil); font-variant-numeric: tabular-nums; }
+  .chiffres dd small { font-size: .35em; margin-left: .1em; color: #fff; text-transform: none; }
+  @media (max-width: 700px) { .chiffres { grid-template-columns: 1fr 1fr; row-gap: 28px; } }
+
+  /* ================= Carte ================= */
+  .carte-iles { position: relative; border-radius: 28px; overflow: hidden; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  .carte-iles svg { display: block; width: 100%; height: auto; }
+  .ile-forme { fill: #1F7A4D; stroke: #8FE3D6; stroke-width: 7; stroke-opacity: .45; paint-order: stroke; }
+  .ile-nom { font: 600 30px "Caveat", cursive; fill: #fff; opacity: .9; }
+  .spot { cursor: pointer; }
+  .spot circle.c { fill: var(--soleil); stroke: var(--nuit); stroke-width: 3; }
+  .spot circle.o { fill: none; stroke: var(--soleil); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: onde 2.4s ease-out infinite; }
+  @keyframes onde { from { transform: scale(1); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+  .spot text { font: 600 19px "Instrument Sans", sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(7,26,51,.75); stroke-width: 5px; stroke-linejoin: round; }
+  .spot:hover circle.c, .spot:focus-visible circle.c { fill: #fff; }
+  .spot:focus-visible { outline: none; }
+  .ailleurs { margin: 1rem 0 0; font-size: .9375rem; opacity: .9; }
+  .ailleurs button { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .ailleurs button:focus-visible { outline: 2px solid var(--soleil); outline-offset: 2px; }
+
+  /* ================= Espèces ================= */
+  .especes { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .especes li { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .95rem .55rem .7rem; border-radius: 999px; background: rgba(255,255,255,.12);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); font-weight: 600; }
+  .especes li .e { font-size: 1.35rem; line-height: 1; }
+  .especes li b { color: var(--soleil); font-variant-numeric: tabular-nums; }
+  .especes li.pas-vue { opacity: .42; font-weight: 400; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); background: none; }
+  .especes li.pas-vue .e { filter: grayscale(1); }
+  h3.encore { margin: 2.2rem 0 .8rem; font-size: 1.05rem; font-weight: 600; opacity: .8; }
+
+  /* ================= Le journal : une ardoise par plongée ================= */
+  .journal { display: grid; gap: clamp(28px, 5vw, 56px); }
+  .ardoise { position: relative; background: var(--ardoise); color: var(--encre); border-radius: 22px; padding: clamp(18px, 3vw, 30px); box-shadow: 0 22px 50px rgba(0,0,0,.28);
+    scroll-margin-top: 14vh; display: grid; grid-template-columns: 76px 1fr; gap: 0 clamp(16px, 3vw, 28px); }
+  .ardoise:nth-child(odd) { rotate: -.6deg; } .ardoise:nth-child(even) { rotate: .5deg; }
+  .ardoise:target { box-shadow: 0 0 0 4px var(--soleil), 0 22px 50px rgba(0,0,0,.28); }
+  /* Le petit trou et son élastique, comme une vraie ardoise de poignet */
+  .ardoise::before { content: ""; position: absolute; top: 14px; right: 18px; width: 14px; height: 14px; border-radius: 50%; background: var(--nuit); opacity: .18; }
+  .profond { grid-row: span 3; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .profond .tube { position: relative; width: 14px; flex: 1; min-height: 120px; border-radius: 8px; background: linear-gradient(#BFEAF2, #0B3A5A); overflow: hidden; }
+  .profond .tube i { position: absolute; left: 0; right: 0; top: calc(var(--prof) * 100%); height: 3px; background: var(--soleil); box-shadow: 0 0 0 2px var(--encre); }
+  .profond b { font: 900 1.55rem/1 "Anybody", sans-serif; font-variation-settings: "wdth" 72; color: var(--encre); }
+  .profond small { font-size: .75rem; color: #4A5A55; margin-top: -4px; }
+  .ardoise h3 { margin: 0; font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: .9; color: #0E5A66; }
+  .ardoise .quand { margin: .35rem 0 .9rem; color: #4A5A55; font-size: .9375rem; }
+  .mesures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 .9rem; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+  .mesures li { display: inline-flex; align-items: center; gap: .35rem; }
+  .mesures svg { width: 18px; height: 18px; fill: none; stroke: #0E5A66; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ardoise .vus { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 .9rem; padding: 0; list-style: none; }
+  .ardoise .vus li { padding: .2rem .65rem; border-radius: 999px; background: #DDF1EF; font-size: .875rem; font-weight: 600; }
+  .ardoise .ecrit { margin: 0 0 .9rem; font-size: clamp(1.35rem, 2.4vw, 1.6rem); line-height: 1.2; color: #253A35; white-space: pre-line; }
+  .photos { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+  .photos a { flex: none; width: min(46%, 240px); aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; scroll-snap-align: start; background: #CFE9E6; }
+  .photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale .4s cubic-bezier(.16,1,.3,1); }
+  .photos a:hover img { scale: 1.05; }
+  @media (max-width: 600px) { .ardoise { grid-template-columns: 52px 1fr; } .profond b { font-size: 1.2rem; } }
+
+  .vide { text-align: center; padding: 10vh 0; }
+  .vide p { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 1rem; }
+  .apercu-demo { margin: 0 auto 2rem; max-width: 40ch; text-align: center; background: rgba(255,201,60,.18); border-radius: 12px; padding: .6rem 1rem; font-size: .9375rem; }
+
+  /* ================= Fond du tombant ================= */
+  .fond { text-align: center; padding: 16vh 0 10vh; }
+  .remonter { display: inline-flex; flex-direction: column; align-items: center; gap: .2rem; border: 0; background: none; color: #fff; cursor: pointer; font-size: clamp(1.4rem, 3vw, 1.8rem); }
+  .remonter svg { width: 28px; height: 44px; transition: transform .25s cubic-bezier(.16,1,.3,1); }
+  .remonter:hover svg { transform: translateY(-6px); }
+  .fond nav { margin-top: 2.5rem; display: flex; justify-content: center; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .9375rem; }
+  .fond nav a { opacity: .85; }
+
+  /* Apparition douce des blocs */
+  .monte { opacity: 0; transform: translateY(30px); transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1); }
+  .monte.vu { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rayons, .bulles i, .descends svg, .spot circle.o { animation: none; }
+    .bulles { display: none; }
+    .monte { opacity: 1; transform: none; transition: none; }
+    .eau { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="eau" aria-hidden="true"></div>
+<div class="rayons" aria-hidden="true"></div>
+<div class="bulles" id="bulles" aria-hidden="true"></div>
+
+<div class="jauge" aria-hidden="true"><div class="jauge-tube"><b></b></div><span class="jauge-valeur" id="jauge">0 m</span></div>
+
+<a class="retour d" href="/">Landry</a>
+
+<main>
+  <header class="surface">
+    <h1 class="d"><span>Carnet de</span><span class="bas">plongée</span></h1>
+    <p class="sous note">tout ce que j'ai vu sous la surface de Tahiti</p>
+    <p class="descends note">on descend
+      <svg viewBox="0 0 28 44" aria-hidden="true"><path d="M14 2v38M5 31l9 10 9-10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </p>
+  </header>
+
+  <div id="contenu" aria-live="polite"></div>
+
+  <footer class="fond">
+    <button class="remonter note" id="remonter" type="button">
+      <svg viewBox="0 0 28 44" aria-hidden="true"><path d="M14 42V4M5 13l9-10 9 10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      remonter à la surface
+    </button>
+    <nav aria-label="Autres pages"><a href="/">Accueil</a><a href="/galerie">Galerie</a><a href="/jeu">Jouer à Honu</a><a href="/liens">Mes liens</a><a href="mentions.html">Mentions légales</a></nav>
+  </footer>
+</main>
+
+<script src="menu.js"></script>
+<script src="especes.js"></script>
+<script>
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const echappe = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nb = (n, d = 0) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: d });
+  const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ESP = Object.fromEntries((window.ESPECES || []).map(e => [e.k, e]));
+  let profondeurMax = 30;
+
+  /* ---------- L'eau fonce avec la profondeur ---------- */
+  const STOPS = ['#7FDCDC', '#2EC4C6', '#138A97', '#0E5A78', '#0B3A5A', '#071A33'];
+  const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const melange = (p) => {
+    const n = STOPS.length - 1, x = clamp(p) * n, i = Math.min(Math.floor(x), n - 1), f = x - i, a = hex(STOPS[i]), b = hex(STOPS[i + 1]);
+    return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`;
+  };
+  const racine = document.documentElement, meta = $('meta[name="theme-color"]');
+  let aFaire = true;
+  const dessiner = () => {
+    aFaire = false;
+    const p = clamp(scrollY / Math.max(1, racine.scrollHeight - innerHeight));
+    const couleur = melange(p);
+    racine.style.setProperty('--eau', couleur);
+    racine.style.setProperty('--p', p.toFixed(4));
+    racine.style.setProperty('--rayons', clamp(1 - p * 4).toFixed(3));
+    $('#jauge').textContent = (p < 0.01 ? '0' : '−' + Math.round(p * profondeurMax)) + ' m';
+    if (meta) meta.content = couleur;
+  };
+  const boucle = () => { if (aFaire) dessiner(); requestAnimationFrame(boucle); };
+  addEventListener('scroll', () => { aFaire = true; }, { passive: true });
+  addEventListener('resize', () => { aFaire = true; });
+  requestAnimationFrame(boucle);
+
+  /* ---------- Bulles ---------- */
+  if (!calme) {
+    const b = $('#bulles');
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement('i'), t = 6 + Math.random() * 10;
+      const taille = 6 + Math.random() * 16;
+      s.style.cssText = `left:${(Math.random() * 100).toFixed(1)}%;width:${taille.toFixed(0)}px;height:${taille.toFixed(0)}px;animation-duration:${t.toFixed(1)}s;animation-delay:${(-Math.random() * t).toFixed(1)}s;--derive:${(Math.random() * 40 - 20).toFixed(0)}px`;
+      b.appendChild(s);
+    }
+  }
+
+  /* ---------- Carte dessinée de Tahiti et Moorea ---------- */
+  // Zone couverte : de -17.42 à -17.92 de latitude, de -150.00 à -149.10 de longitude
+  const ZONE = { n: -17.42, s: -17.92, o: -150.0, e: -149.1, l: 900, h: 525 };
+  const proj = (lat, lon) => [(lon - ZONE.o) / (ZONE.e - ZONE.o) * ZONE.l, (lat - ZONE.n) / (ZONE.s - ZONE.n) * ZONE.h];
+  const dansZone = (p) => p.lat != null && p.lon != null && p.lat <= ZONE.n && p.lat >= ZONE.s && p.lon >= ZONE.o && p.lon <= ZONE.e;
+  // Une côte « dessinée à la main » : un cercle déformé, toujours le même grâce à une graine fixe
+  const cote = (lat, lon, rayonLat, etire, graine, aplat = 1) => {
+    let g = graine; const alea = () => (g = (g * 16807) % 2147483647) / 2147483647;
+    const [cx, cy] = proj(lat, lon), ry = rayonLat / (ZONE.n - ZONE.s) * ZONE.h, rx = ry * etire;
+    const bruit = Array.from({ length: 5 }, () => [alea() * 0.09, alea() * Math.PI * 2]);
+    const pts = Array.from({ length: 72 }, (_, i) => {
+      const a = i / 72 * Math.PI * 2, r = 1 + bruit.reduce((s, [amp, ph], k) => s + amp * Math.sin(a * (k + 2) + ph), 0);
+      return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r * aplat];
+    });
+    return 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z';
+  };
+  const carteSVG = (plongees) => {
+    const spots = {};
+    plongees.filter(dansZone).forEach(p => { const k = p.spot.toLowerCase(); (spots[k] ||= { ...p, n: 0 }).n++; });
+    const points = Object.values(spots).map(s => {
+      const [x, y] = proj(s.lat, s.lon), aDroite = x < ZONE.l - 190;
+      return `<g class="spot" tabindex="0" role="link" data-spot="${echappe(s.spot)}" aria-label="${echappe(s.spot)} : ${s.n} plongée${s.n > 1 ? 's' : ''}">
+        <circle class="o" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/><circle class="c" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/>
+        <text x="${(x + (aDroite ? 16 : -16)).toFixed(1)}" y="${(y + 6).toFixed(1)}" text-anchor="${aDroite ? 'start' : 'end'}">${echappe(s.spot)}${s.n > 1 ? ' ×' + s.n : ''}</text></g>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${ZONE.l} ${ZONE.h}" role="img" aria-label="Carte dessinée de Tahiti et Moorea avec mes spots de plongée">
+      <path class="ile-forme" d="${cote(-17.535, -149.835, 0.075, 1.15, 11, 0.95)}"/>
+      <path class="ile-forme" d="${cote(-17.645, -149.43, 0.155, 1.02, 7)}"/>
+      <path class="ile-forme" d="${cote(-17.79, -149.235, 0.07, 1.35, 23, 0.9)}"/>
+      <path class="ile-forme" d="${cote(-17.74, -149.31, 0.04, 1.5, 5, 0.8)}"/>
+      <text class="ile-nom" x="${proj(-17.535, -149.835)[0] - 40}" y="${proj(-17.535, -149.835)[1] + 8}">Moorea</text>
+      <text class="ile-nom" x="${proj(-17.645, -149.43)[0] - 40}" y="${proj(-17.645, -149.43)[1] + 8}">Tahiti</text>
+      ${points}
+    </svg>`;
+  };
+
+  /* ---------- Icônes des mesures (Lucide, licence ISC) ---------- */
+  const IC = {
+    prof: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14M7 12l5 5 5-5M5 21h14"/></svg>',
+    duree: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    temp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>',
+    visi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
+  };
+  const dateLongue = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  const ardoise = (p) => {
+    const mesures = [
+      p.duree ? `<li>${IC.duree}${p.duree} min</li>` : '',
+      p.temperature != null ? `<li>${IC.temp}${nb(p.temperature, 1)} °C</li>` : '',
+      p.visibilite != null ? `<li>${IC.visi}${p.visibilite} m de visibilité</li>` : ''
+    ].join('');
+    const prof = p.profondeur != null ? clamp(p.profondeur / Math.max(40, profondeurMax)) : null;
+    return `<article class="ardoise monte" id="plongee-${p.id}">
+      <div class="profond" aria-hidden="true"><div class="tube">${prof != null ? `<i style="--prof:${prof.toFixed(3)}"></i>` : ''}</div>${p.profondeur != null ? `<b>${nb(p.profondeur, 1)}</b><small>mètres</small>` : ''}</div>
+      <div>
+        <h3 class="d">${echappe(p.spot)}</h3>
+        <p class="quand">${dateLongue(p.jour)}${p.ile ? ' · ' + echappe(p.ile) : ''}${p.profondeur != null ? `<span class="vh"> · ${nb(p.profondeur, 1)} mètres de profondeur</span>` : ''}</p>
+        ${mesures ? `<ul class="mesures">${mesures}</ul>` : ''}
+        ${p.especes.length ? `<ul class="vus" aria-label="Espèces croisées">${p.especes.filter(k => ESP[k]).map(k => `<li>${ESP[k].e} ${echappe(ESP[k].nom)}</li>`).join('')}</ul>` : ''}
+        ${p.note ? `<p class="ecrit note">${echappe(p.note)}</p>` : ''}
+        ${p.photos.length ? `<div class="photos">${p.photos.map(f => `<a href="${f.url}" target="_blank" rel="noopener"><img src="${f.url}" alt="${echappe(f.legende || 'Photo de la plongée à ' + p.spot)}" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
+      </div>
+    </article>`;
+  };
+
+  const afficher = (plongees, demo) => {
+    const z = $('#contenu');
+    if (!plongees.length) {
+      z.innerHTML = `<section class="vide"><p class="note">Le carnet se remplit bientôt… les premières plongées arrivent ! 🤿</p><a href="/galerie">En attendant, la galerie</a></section>`;
+      return;
+    }
+    profondeurMax = Math.max(30, ...plongees.map(p => p.profondeur || 0));
+    const minutes = plongees.reduce((s, p) => s + (p.duree || 0), 0);
+    const record = Math.max(0, ...plongees.map(p => p.profondeur || 0));
+    const compte = {};
+    plongees.forEach(p => p.especes.forEach(k => { if (ESP[k]) compte[k] = (compte[k] || 0) + 1; }));
+    const vues = Object.keys(compte).sort((a, b) => compte[b] - compte[a]);
+    const pasVues = (window.ESPECES || []).filter(e => !compte[e.k]);
+    const ailleurs = {};
+    plongees.filter(p => !dansZone(p)).forEach(p => { const k = p.ile || p.spot; (ailleurs[k] ||= { nom: k, id: p.id, n: 0 }).n++; });
+    const heures = minutes >= 60 ? [nb(minutes / 60, 1), 'h'] : [nb(minutes), 'min'];
+
+    z.innerHTML = `
+      ${demo ? '<p class="apercu-demo">Aperçu avec des plongées d\'exemple. Les vraies arrivent depuis l\'admin.</p>' : ''}
+      <section class="monte" aria-labelledby="t-chiffres">
+        <h2 class="d" id="t-chiffres">En chiffres</h2>
+        <p class="note">depuis ma première bulle</p>
+        <dl class="chiffres">
+          <div><dt>plongées</dt><dd class="d">${plongees.length}</dd></div>
+          <div><dt>sous l'eau</dt><dd class="d">${heures[0]}<small>${heures[1]}</small></dd></div>
+          <div><dt>record de profondeur</dt><dd class="d">${nb(record, 1)}<small>m</small></dd></div>
+          <div><dt>espèces croisées</dt><dd class="d">${vues.length}</dd></div>
+        </dl>
+      </section>
+      ${Object.keys(plongees.filter(dansZone)).length || Object.keys(ailleurs).length ? `
+      <section class="monte" aria-labelledby="t-carte">
+        <h2 class="d" id="t-carte">Mes spots</h2>
+        <p class="note">touche un point pour lire la plongée</p>
+        <div class="carte-iles">${carteSVG(plongees)}</div>
+        ${Object.keys(ailleurs).length ? `<p class="ailleurs">Plus loin : ${Object.values(ailleurs).map(a => `<button type="button" data-aller="${a.id}">${echappe(a.nom)}${a.n > 1 ? ' ×' + a.n : ''}</button>`).join(', ')}</p>` : ''}
+      </section>` : ''}
+      <section class="monte" aria-labelledby="t-especes">
+        <h2 class="d" id="t-especes">Croisés sous l'eau</h2>
+        <p class="note">et combien de plongées avec eux</p>
+        ${vues.length ? `<ul class="especes">${vues.map(k => `<li><span class="e" aria-hidden="true">${ESP[k].e}</span>${echappe(ESP[k].nom)} <b>×${compte[k]}</b></li>`).join('')}</ul>` : '<p>Pas encore d\'espèce notée.</p>'}
+        ${pasVues.length ? `<h3 class="encore">Encore à croiser</h3><ul class="especes">${pasVues.map(e => `<li class="pas-vue"><span class="e" aria-hidden="true">${e.e}</span>${echappe(e.nom)}</li>`).join('')}</ul>` : ''}
+      </section>
+      <section aria-labelledby="t-journal">
+        <h2 class="d monte" id="t-journal">Le journal</h2>
+        <p class="note monte">chaque plongée, notée sur mon ardoise</p>
+        <div class="journal">${plongees.map(ardoise).join('')}</div>
+      </section>`;
+
+    // Apparition douce
+    const vu = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vu'); vu.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    $$('.monte', z).forEach(el => calme ? el.classList.add('vu') : vu.observe(el));
+
+    // Carte et « Plus loin » : on descend jusqu'à l'ardoise
+    const aller = (id) => { const a = $('#plongee-' + id); if (!a) return; a.classList.add('vu'); history.replaceState(null, '', '#plongee-' + id); a.scrollIntoView({ behavior: calme ? 'auto' : 'smooth', block: 'start' }); };
+    const versSpot = (nom) => { const p = plongees.find(x => x.spot === nom); if (p) aller(p.id); };
+    z.addEventListener('click', (e) => {
+      const s = e.target.closest('.spot'); if (s) return versSpot(s.dataset.spot);
+      const b = e.target.closest('[data-aller]'); if (b) aller(+b.dataset.aller);
+    });
+    z.addEventListener('keydown', (e) => { const s = e.target.closest('.spot'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); versSpot(s.dataset.spot); } });
+    // Lien direct vers une plongée (landrypf.com/plongee#plongee-12)
+    const m = location.hash.match(/^#plongee-(\d+)$/); if (m) setTimeout(() => aller(+m[1]), 100);
+    aFaire = true;
+  };
+
+  // Aperçu avec des exemples : landrypf.com/plongee?demo (rien n'est enregistré)
+  const DEMO = [
+    { id: 3, jour: '2026-11-22', spot: 'Les raies de Moorea', ile: 'Moorea', lat: -17.455, lon: -149.86, profondeur: 3, duree: 70, temperature: 27, visibilite: 30, especes: ['raie_pastenague', 'requin_pointe_noire', 'poisson_clown'], note: "Les raies viennent te frôler les jambes.\nLagon turquoise, eau à 27°.", photos: [] },
+    { id: 2, jour: '2026-10-08', spot: 'Le tombant de Tahiti', ile: 'Tahiti', lat: -17.58, lon: -149.62, profondeur: 28, duree: 48, temperature: 26, visibilite: 35, especes: ['honu', 'requin_gris', 'napoleon', 'carangue', 'murene'], note: 'Un napoléon énorme est resté à côté de nous tout le palier.', photos: [] },
+    { id: 1, jour: '2026-08-14', spot: 'La passe de Tiputa', ile: 'Rangiroa', lat: -14.97, lon: -147.62, profondeur: 32, duree: 45, temperature: 27, visibilite: 40, especes: ['dauphin', 'requin_gris', 'raie_manta', 'barracuda'], note: 'Dérivante dans la passe avec les dauphins. Inoubliable.', photos: [] }
+  ];
+  if (new URLSearchParams(location.search).has('demo')) afficher(DEMO, true);
+  else fetch('/api/plongees').then(r => r.ok ? r.json() : Promise.reject()).then(d => afficher(d.plongees || [], false))
+    .catch(() => { $('#contenu').innerHTML = '<section class="vide"><p class="note">Impossible de charger le carnet pour l\'instant. Réessaie dans un moment.</p></section>'; });
+
+  $('#remonter').addEventListener('click', () => { scrollTo({ top: 0, behavior: calme ? 'auto' : 'smooth' }); $('.retour').focus({ preventScroll: true }); });
+  try { navigator.sendBeacon('/api/vue', new Blob([JSON.stringify({ page: 'plongee' })], { type: 'application/json' })); } catch {}
+}
+</script>
+</body>
+</html>
