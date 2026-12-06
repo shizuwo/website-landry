@@ -1563,6 +1563,8 @@ async function assurerTables(env) {
       photos TEXT NOT NULL DEFAULT '[]', cree INTEGER NOT NULL)`),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, score INTEGER NOT NULL, cree INTEGER NOT NULL)')
   ]);
+  // Trajectoire de la partie, pour le fantôme du jeu (ajoutée après coup : la colonne peut déjà exister)
+  try { await env.DB.prepare('ALTER TABLE scores ADD COLUMN trace TEXT').run(); } catch {}
   tablesPretes = true;
 }
 // Nombre dans une plage raisonnable (sinon vide), arrondi au dixième
@@ -1597,6 +1599,28 @@ async function scoresLire(env) {
   return json({ scores: results }, { headers: { 'cache-control': 'no-store' } });
 }
 
+// Trajectoire d'une partie : la position de la honu (0-255) et le score, 5 fois par seconde de jeu.
+// On vérifie qu'elle colle au score annoncé, sinon on l'ignore (le score reste valable).
+const PAS_TRACE = 0.2;
+function traceValide(tr, score, duree) {
+  if (!tr || !Array.isArray(tr.y) || !Array.isArray(tr.s)) return null;
+  const { y, s } = tr, n = y.length;
+  if (n < 10 || n !== s.length || n > 6000 || n * PAS_TRACE > duree / 1000 + 2) return null;
+  if (s[n - 1] !== score || score > n * PAS_TRACE * 40 + 20) return null;
+  for (let i = 0; i < n; i++) {
+    if (!Number.isInteger(y[i]) || y[i] < 0 || y[i] > 255 || !Number.isInteger(s[i]) || s[i] < 0) return null;
+    if (i && (s[i] < s[i - 1] || s[i] - s[i - 1] > 60)) return null;
+  }
+  return JSON.stringify({ y, s });
+}
+
+// Le fantôme : la trajectoire du meilleur score qui en a une
+async function fantomeLire(env) {
+  await assurerTables(env);
+  const r = await env.DB.prepare('SELECT pseudo, score, trace FROM scores WHERE trace IS NOT NULL ORDER BY score DESC, cree ASC LIMIT 1').first();
+  return json(r ? { pseudo: r.pseudo, score: r.score, pas: PAS_TRACE, ...lireJSON(r.trace, {}) } : {}, { headers: { 'cache-control': 'public, max-age=30' } });
+}
+
 async function scoreEcrire(request, env) {
   await assurerTables(env);
   let c = {}; try { c = await request.json(); } catch {}
@@ -1607,9 +1631,12 @@ async function scoreEcrire(request, env) {
   // Vraisemblance : une partie ne peut pas rapporter plus de ~40 points par seconde jouée
   if (!Number.isFinite(duree) || duree < 3000 || score > duree / 1000 * 40 + 20) return erreur('Score invalide.');
   if (await tropTot(env, 'score:' + await empreinte(request, env), 20e3)) return erreur('Attends quelques secondes avant de renvoyer un score.', 429);
-  await env.DB.prepare('INSERT INTO scores (pseudo, score, cree) VALUES (?, ?, ?)').bind(pseudo, score, Date.now()).run();
+  const trace = traceValide(c.trace, score, duree);
+  await env.DB.prepare('INSERT INTO scores (pseudo, score, cree, trace) VALUES (?, ?, ?, ?)').bind(pseudo, score, Date.now(), trace).run();
   // On ne garde que les 200 meilleurs
   await env.DB.prepare('DELETE FROM scores WHERE id NOT IN (SELECT id FROM scores ORDER BY score DESC, cree ASC LIMIT 200)').run();
+  // Les trajectoires ne servent qu'au fantôme : on ne les garde que pour le top 10
+  await env.DB.prepare('UPDATE scores SET trace = NULL WHERE trace IS NOT NULL AND id NOT IN (SELECT id FROM scores ORDER BY score DESC, cree ASC LIMIT 10)').run();
   const rang = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE score > ?').bind(score).first('n');
   return json({ ok: true, rang: (rang || 0) + 1 });
 }
@@ -1659,6 +1686,7 @@ export default {
         if (pathname === '/api/photos-accueil' && m === 'GET') return await photosAccueil(env);
         if (pathname === '/api/plongees' && m === 'GET') return await plongeesPubliques(env);
         if (pathname === '/api/scores' && m === 'GET') return await scoresLire(env);
+        if (pathname === '/api/scores/fantome' && m === 'GET') return await fantomeLire(env);
         if (pathname === '/api/scores' && m === 'POST') return await scoreEcrire(request, env);
         if (pathname === '/api/admin' || pathname === '/api/fichiers' || pathname.startsWith('/api/admin/')) {
           const refus = await gardeAdmin(request, env, ctx); if (refus) return refus;

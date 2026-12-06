@@ -74,6 +74,14 @@
   .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.22); }
   .btn.clair { background: #E4F3F1; color: #0E5A66; }
   .commandes { margin: 1rem 0 0; font-size: .875rem; color: #4A5A55; }
+  /* Fantôme : l'écart avec le record, à côté du score */
+  .ecart { font: 700 .85rem/1.1 "Instrument Sans", system-ui, sans-serif; color: #fff; white-space: nowrap; }
+  .ecart b { font-weight: 800; }
+  .ecart.devant b { color: #9CF0C8; } .ecart.derriere b { color: #FFC0B8; }
+  .ecart[hidden] { display: none; }
+  .choix-fantome { display: flex; align-items: center; justify-content: center; gap: .5rem; margin: .9rem 0 0; font-size: .9rem; font-weight: 600; cursor: pointer; }
+  .choix-fantome input { width: 1.15rem; height: 1.15rem; accent-color: var(--mape, #1593A0); }
+  .choix-fantome[hidden] { display: none; }
   .resultat { margin: .6rem 0 .2rem; font: 900 clamp(3.5rem, 14vw, 5.5rem)/1 "Anybody", sans-serif; font-variation-settings: "wdth" 72; color: var(--rouge); font-variant-numeric: tabular-nums; }
   .cause { margin: 0 0 1rem; font-size: 1.45rem; color: #253A35; }
   .record { margin: 0 0 1rem; font-weight: 600; color: var(--mape); }
@@ -107,6 +115,7 @@
   <div class="hud" id="hud" hidden>
     <span class="air" id="air"><span>Air</span><span class="air-barre"><i></i></span></span>
     <span class="score" id="score" aria-live="off">0</span>
+    <span class="ecart" id="ecart" hidden></span>
   </div>
   <button class="pause" id="btn-pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
 
@@ -121,6 +130,7 @@
         <li><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="11" cy="20" r="5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="22" cy="12" r="3.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/><circle cx="24" cy="24" r="2.5" fill="none" stroke="#2EC4C6" stroke-width="2.4"/></svg><span><b>Remonte respirer</b> quand l'air baisse, mais ne traîne pas : là-haut, pas de points et des pirogues</span></li>
       </ul>
       <button class="btn" id="btn-jouer" type="button">Jouer</button>
+      <label class="choix-fantome" id="choix-fantome" hidden><input type="checkbox" id="avec-fantome" checked> <span id="texte-fantome">Nager contre le fantôme du record</span></label>
       <p class="commandes">Au doigt ou à la souris : la honu suit. Au clavier : flèches ↑ ↓ (Espace pour la pause).</p>
     </div>
   </div>
@@ -183,8 +193,34 @@
   // Les points de distance ne comptent que sous l'eau : rester à la surface ne rapporte rien
   const scoreActuel = () => Math.floor(points / 60) + meduses * 10;
 
+  /* ---------- Fantôme ----------
+     Chaque partie note la position de la honu et le score, 5 fois par seconde.
+     Le fantôme rejoue la partie du record : il nage devant si le record a plus de points au même moment, derrière sinon. */
+  const PAS = 0.2;
+  let trace = { y: [], s: [] }, horlogeTrace = 0, fantome = null, fantomeActif = false, depasse = false;
+  const noter = () => { trace.y.push(Math.round(clamp(honu.y / H, 0, 1) * 255)); trace.s.push(scoreActuel()); };
+  const fantomeLocal = () => { try { const f = JSON.parse(lire('honu-fantome', 'null')); return f && f.y && f.s ? { pseudo: 'Ton record', ...f } : null; } catch { return null; } };
+  const choisirFantome = (enLigne) => {
+    const perso = fantomeLocal();
+    fantome = [enLigne, perso].filter(f => f && Array.isArray(f.y) && f.y.length > 9).sort((a, b) => b.score - a.score)[0] || null;
+    $('#choix-fantome').hidden = !fantome;
+    if (fantome) $('#texte-fantome').textContent = `Nager contre le fantôme de ${fantome.pseudo} (${fantome.score.toLocaleString('fr-FR')} pts)`;
+  };
+  $('#avec-fantome').checked = lire('honu-sans-fantome', '') !== '1';
+  $('#avec-fantome').addEventListener('change', (e) => ecrire('honu-sans-fantome', e.target.checked ? '' : '1'));
+  choisirFantome(null);
+  fetch('/api/scores/fantome').then(r => r.ok ? r.json() : null).then(f => { if (f && f.y) choisirFantome(f); }).catch(() => {});
+  // Où en est le fantôme à l'instant t de la partie (position interpolée, score)
+  const etatFantome = () => {
+    const n = fantome.y.length, k = t / PAS;
+    if (k >= n - 1) return { fini: true, score: fantome.s[n - 1] };
+    const i = Math.floor(k), f = k - i;
+    return { y: (fantome.y[i] + (fantome.y[i + 1] - fantome.y[i]) * f) / 255 * H, score: fantome.s[i] };
+  };
+
   const initialiser = () => {
     t = 0; distance = 0; points = 0; tempsSurface = 0; meduses = 0; air = 1; objets = []; prochain = 0.8; vitesse = 170;
+    trace = { y: [], s: [] }; horlogeTrace = 0; depasse = false;
     honu.x = Math.max(70, L * 0.22); honu.y = honu.cible = H * 0.45; honu.vy = 0;
     honu.rayon = clamp(Math.min(L, H) * 0.035, 16, 26);
     decor = Array.from({ length: 14 }, (_, i) => ({ x: i / 14 * L * 1.4, h: 30 + Math.random() * 70, type: i % 3, teinte: Math.random() }));
@@ -226,13 +262,16 @@
   const finir = (cause) => {
     etat = 'fin'; scene.classList.remove('en-jeu');
     const score = scoreActuel(), duree = performance.now() - debut;
+    noter();   // dernier point : la trajectoire se termine sur le score final
     const nouveau = score > record;
-    if (nouveau) { record = score; ecrire('honu-record', String(score)); }
+    if (nouveau) { record = score; ecrire('honu-record', String(score)); if (trace.y.length > 9) ecrire('honu-fantome', JSON.stringify({ score, y: trace.y, s: trace.s })); }
+    if (nouveau || !fantome || score > fantome.score) choisirFantome(fantome && fantome.pseudo !== 'Ton record' ? fantome : null);
     $('#fin-score').textContent = score.toLocaleString('fr-FR') + ' pts';
     $('#fin-cause').textContent = cause;
     $('#fin-record').textContent = nouveau ? '🎉 Nouveau record perso !' : `Ton record : ${record.toLocaleString('fr-FR')} pts`;
     $('#form-score').hidden = score < 1; $('#message').textContent = ''; $('#message').className = 'message';
     $('#form-score').dataset.score = score; $('#form-score').dataset.duree = Math.round(duree);
+    traceEnvoi = { y: trace.y, s: trace.s };
     $('#form-score').pseudo.value = lire('honu-pseudo', '');
     $('#hud').hidden = true; $('#btn-pause').hidden = true;
     $('#ecran-fin').hidden = false;
@@ -279,6 +318,16 @@
     for (const d of decor) { d.x -= vitesse * dt * 0.55; if (d.x < -120) { d.x += L * 1.4; d.h = 30 + Math.random() * 70; } }
     for (const b of eclats) { b.y -= 40 * dt; b.vie -= dt; }
     eclats = eclats.filter(b => b.vie > 0);
+    // Trajectoire (pour le fantôme des prochaines parties)
+    horlogeTrace += dt;
+    while (horlogeTrace >= PAS) { horlogeTrace -= PAS; noter(); }
+    // Écart avec le fantôme
+    if (fantomeActif) {
+      const f = etatFantome(), e = scoreActuel() - f.score, ec = $('#ecart');
+      if (f.fini && e > 0 && !depasse) { depasse = true; bulles(honu.x, honu.y, '#FFC93C'); bulles(honu.x + 20, honu.y - 10, '#FFC93C'); if (navigator.vibrate) navigator.vibrate([20, 40, 20]); }
+      ec.innerHTML = depasse ? `<b>Record de ${echappe(fantome.pseudo)} battu !</b>` : `${echappe(fantome.pseudo)} <b>${e > 0 ? '+' : e < 0 ? '−' : '±'}${Math.abs(e).toLocaleString('fr-FR')}</b>`;
+      ec.className = 'ecart ' + (e >= 0 ? 'devant' : 'derriere');
+    }
     // Tableau de bord
     $('#score').textContent = scoreActuel().toLocaleString('fr-FR');
     $('#air').style.setProperty('--air', air.toFixed(3));
@@ -323,6 +372,18 @@
     // Éclats de bulles
     for (const b of eclats) { ctx.globalAlpha = Math.max(0, b.vie); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke(); }
     ctx.globalAlpha = 1;
+    // Le fantôme du record : décalé vers l'avant s'il a plus de points au même moment, vers l'arrière sinon
+    if (fantomeActif && (etat === 'jeu' || etat === 'pause')) {
+      const f = etatFantome();
+      if (!f.fini) {
+        const fx = clamp(honu.x + (f.score - scoreActuel()) * 2.2, honu.rayon * 1.5, L - honu.rayon * 2);
+        ctx.save(); ctx.globalAlpha = 0.38; ctx.filter = 'grayscale(1) brightness(1.6)';
+        dessinerHonu(fx, f.y, 0, s + 1.3, honu.rayon);
+        ctx.restore();
+        ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = '#fff'; ctx.font = '600 12px "Instrument Sans", system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(fantome.pseudo, fx, f.y - honu.rayon - 8); ctx.restore();
+      }
+    }
     // La honu
     dessinerHonu(honu.x, etat === 'depart' ? H * 0.45 + Math.sin(s * 1.6) * 10 : honu.y, etat === 'jeu' ? honu.angle : Math.sin(s * 1.6) * 0.08, s, honu.rayon);
   };
@@ -390,6 +451,8 @@
     ['#ecran-depart', '#ecran-fin', '#ecran-pause'].forEach(e => $(e).hidden = true);
     $('#hud').hidden = false; $('#btn-pause').hidden = false;
     $('#score').textContent = '0';
+    fantomeActif = !!fantome && $('#avec-fantome').checked;
+    $('#ecart').hidden = !fantomeActif; $('#ecart').textContent = '';
     scrollTo({ top: 0 });
   };
   const pause = () => { if (etat !== 'jeu') return; etat = 'pause'; $('#ecran-pause').hidden = false; $('#btn-reprendre').focus({ preventScroll: true }); };
@@ -400,7 +463,7 @@
   $('#btn-reprendre').addEventListener('click', reprendre);
 
   /* ---------- Classement ---------- */
-  let monScore = null;
+  let monScore = null, traceEnvoi = null;
   const chargerScores = () => fetch('/api/scores').then(r => r.ok ? r.json() : Promise.reject()).then(d => {
     const l = d.scores || [];
     $('#liste-scores').innerHTML = l.length ? l.map(s => `<li${monScore && s.pseudo === monScore.pseudo && s.score === monScore.score ? ' class="moi"' : ''}><span>${echappe(s.pseudo)}</span><b>${s.score.toLocaleString('fr-FR')} pts</b></li>`).join('')
@@ -416,7 +479,7 @@
     const bouton = f.querySelector('button'); bouton.disabled = true;
     try {
       const r = await fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ pseudo, score: +f.dataset.score, duree: +f.dataset.duree, site: f.site.value }) });
+        body: JSON.stringify({ pseudo, score: +f.dataset.score, duree: +f.dataset.duree, site: f.site.value, trace: traceEnvoi }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.erreur || 'Envoi impossible pour l\'instant.');
       monScore = { pseudo, score: +f.dataset.score };
