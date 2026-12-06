@@ -14,8 +14,8 @@ const RESERVES = new Set(['404', 'cadre', 'qr', 'effets', 'envoi', 'admin-sw', '
   'icone-192', 'icone-512', 'monde', 'robots', 'sitemap', 'commun', 'album', 'mentions', 'plongee', 'jeu', 'especes']);
 const ICONES = new Set(['instagram', 'tiktok', 'youtube', 'facebook', 'snapchat', 'spotify', 'x', 'whatsapp', 'email', 'boutique', 'monde', 'lien']);
 const EMPLACEMENTS = new Set(['p1', 'p2', 'p3', 'c1', 'c2', 'c3', 'c4', 'c5']);
-// Numéro de version affiché dans l'admin (augmenté à chaque mise à jour)
-const VERSION = 'v24';
+// Le numéro de version de l'admin vient tout seul de GitHub (dernière PR fusionnée) ; celui-ci ne sert que si GitHub ne répond pas
+const VERSION = '';
 const DEPOT = 'shizuwo/website-landry';
 const TAILLE_MAX = 100 * 1024 * 1024; // 100 Mo par fichier
 const STOCKAGE_MAX = 10 * 1000 ** 3;    // 10 Go (offre gratuite R2)
@@ -445,6 +445,13 @@ async function servirFichier(request, env, ctx, id) {
     if (!(await mdpCorrect(mdp, f.mdp))) return formulaire('Mot de passe incorrect.');
   }
 
+  // Lien ouvert dans le navigateur : une vraie page (aperçu + Télécharger + Plein écran) plutôt que le fichier brut.
+  // Les <img>, <video>, ?raw et ?dl reçoivent toujours le fichier lui-même.
+  const params = new URL(request.url).searchParams, dest = request.headers.get('sec-fetch-dest');
+  const navigation = request.method === 'GET' && !protege && !params.has('raw') && !params.has('dl')
+    && (dest === 'document' || (!dest && (request.headers.get('accept') || '').includes('text/html')));
+  if (navigation) return await apercuFichier(request, env, f);
+
   const avecPlage = !protege && request.headers.has('range');
   const obj = await env.FICHIERS.get(f.cle, avecPlage ? { range: request.headers } : undefined);
   if (!obj) return pageSimple('Introuvable', '<p>Ce fichier a disparu du stockage.</p>', 404);
@@ -454,7 +461,7 @@ async function servirFichier(request, env, ctx, id) {
   h.set('content-type', f.type || 'application/octet-stream');
   h.set('etag', obj.httpEtag);
   h.set('accept-ranges', protege ? 'none' : 'bytes');
-  h.set('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.nom)}`);
+  h.set('content-disposition', `${params.has('dl') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(f.nom)}`);
   h.set('x-content-type-options', 'nosniff');
   h.set('cache-control', protege || f.expire || f.album ? 'private, no-store' : 'public, max-age=3600');
   if (f.type === 'text/html' || f.type === 'image/svg+xml') h.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
@@ -473,6 +480,27 @@ async function servirFichier(request, env, ctx, id) {
     ctx.waitUntil(compterTelechargement(env, id));
   }
   return new Response(request.method === 'HEAD' ? null : obj.body, { status, headers: h });
+}
+async function apercuFichier(request, env, f) {
+  const u = new URL(request.url), brut = u.pathname + '?raw', dl = u.pathname + '?dl=1';
+  const t = String(f.type || ''), nom = echappe(f.nom);
+  const media = t.startsWith('image/') ? `<a href="${brut}" aria-label="Voir ${nom} en plein écran"><img class="apercu" src="${brut}" alt="${echappe(f.legende || f.nom)}"></a>`
+    : t.startsWith('video/') ? `<video class="apercu" controls playsinline preload="metadata" src="${brut}"></video>`
+    : t.startsWith('audio/') ? `<audio class="apercu son" controls preload="metadata" src="${brut}"></audio>`
+    : `<div class="apercu icone" aria-hidden="true">${t === 'application/pdf' ? '📕' : t.startsWith('text/') ? '📝' : /zip|compress|rar|7z/.test(t) ? '🗜️' : '📄'}</div>`;
+  const genre = t.startsWith('image/') ? 'une photo' : t.startsWith('video/') ? 'une vidéo' : t.startsWith('audio/') ? 'un son' : 'un fichier';
+  const infos = [tailleLisible(f.taille), 'envoyé le ' + new Date(f.cree).toLocaleDateString('fr-FR', { timeZone: 'Pacific/Tahiti', day: 'numeric', month: 'long', year: 'numeric' })];
+  if (f.expire) infos.push('disponible jusqu\'au ' + dateFrLong(f.expire));
+  // Aperçu dans WhatsApp, Messenger… : seulement pour les photos publiques
+  const og = t.startsWith('image/') && !f.album && !f.expire ? `<meta property="og:title" content="${nom}"><meta property="og:image" content="${echappe(u.origin + brut)}"><meta name="twitter:card" content="summary_large_image">` : '';
+  const style = `<style>main{max-width:760px}.apercu{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:10px;background:#14261F;margin:0 0 16px}
+    a:has(>img.apercu){display:block;cursor:zoom-in}.apercu.son{background:none;max-height:none}.apercu.icone{display:grid;place-items:center;height:180px;font-size:4.5rem;background:#F3EFE4}
+    .actions{display:flex;flex-wrap:wrap;gap:10px}.actions .btn{flex:1 1 200px}.actions .btn.clair{background:#F3EFE4;color:#14261F}</style>`;
+  const contenu = `<div class="signe"><span class="fleur" aria-hidden="true">🌺</span><span><b>Landry</b> t'a partagé ${genre}</span></div>
+    <h1>${nom}</h1><p class="doux">${infos.join(' · ')}</p>
+    ${media}
+    <div class="actions"><a class="btn" href="${dl}" download>⬇ Télécharger</a><a class="btn clair" href="${brut}">⛶ Plein écran (fichier brut)</a></div>`;
+  return pageOutil(f.nom, contenu, 200, {}, await couleursSite(env), og + style);
 }
 const compterTelechargement = (env, id) => Promise.all([
   env.DB.prepare('UPDATE fichiers SET telechargements = telechargements + 1 WHERE id = ?').bind(id).run().catch(() => {}),
@@ -984,20 +1012,30 @@ async function signatureEtat(env) {
 
 /* ================= Mises à jour disponibles (PR ouvertes sur GitHub) ================= */
 
-async function misesAJour(frais = false) {
-  const url = `https://api.github.com/repos/${DEPOT}/pulls?state=open&base=main&sort=created&direction=desc`;
+async function lireGitHub(url, frais) {
   const cache = typeof caches !== 'undefined' ? caches.default : null, cle = new Request(url);
   let r = !frais && cache && await cache.match(cle);
   if (!r) {
-    try {
-      r = await fetch(url, { headers: { 'user-agent': 'landrypf-admin', accept: 'application/vnd.github+json' } });
-    } catch { return json({ erreur: 'GitHub injoignable' }, { status: 502 }); }
-    if (!r.ok) return json({ erreur: 'GitHub a répondu ' + r.status }, { status: 502 });
+    r = await fetch(url, { headers: { 'user-agent': 'landrypf-admin', accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error('GitHub a répondu ' + r.status);
     r = new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });   // 1 minute
     if (cache) await cache.put(cle, r.clone());
   }
-  const prs = await r.json();
-  return json({ prs: prs.map(p => ({ numero: p.number, titre: p.title, url: p.html_url, date: Date.parse(p.created_at),
+  return r.json();
+}
+async function misesAJour(env, frais = false) {
+  let prs, fermees = [];
+  try {
+    [prs, fermees] = await Promise.all([
+      lireGitHub(`https://api.github.com/repos/${DEPOT}/pulls?state=open&base=main&sort=created&direction=desc`, frais),
+      lireGitHub(`https://api.github.com/repos/${DEPOT}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=30`, frais).catch(() => [])
+    ]);
+  } catch (e) { return json({ erreur: e.message || 'GitHub injoignable' }, { status: 502 }); }
+  // Numéro de version = la dernière mise à jour installée (PR fusionnée) avant la mise en ligne actuelle
+  const enLigne = env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.timestamp ? Date.parse(env.CF_VERSION_METADATA.timestamp) : Date.now();
+  const derniere = fermees.filter(p => p.merged_at && Date.parse(p.merged_at) <= enLigne + 600e3)
+    .sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at))[0];
+  return json({ version: derniere ? { numero: derniere.number, titre: derniere.title, date: Date.parse(derniere.merged_at) } : null, prs: prs.map(p => ({ numero: p.number, titre: p.title, url: p.html_url, date: Date.parse(p.created_at),
     apercu: `https://${String(p.head && p.head.ref || '').toLowerCase().replace(/[^a-z0-9-]/g, '-')}-website-landry.contactlandry987.workers.dev` })) });
 }
 
@@ -1715,7 +1753,7 @@ export default {
           if (envoiT && !envoiT[2] && m === 'PUT') return await envoyerTransfert(request, env, envoiT[1]);
           if (envoiT && envoiT[2]) return await routeEnvoi(request, env, envoiT[1], envoiT[2]);
           if (pathname === '/api/admin' && m === 'GET') return await adminLire(env);
-          if (pathname === '/api/admin/maj' && m === 'GET') return await misesAJour(new URL(request.url).searchParams.has('frais'));
+          if (pathname === '/api/admin/maj' && m === 'GET') return await misesAJour(env, new URL(request.url).searchParams.has('frais'));
           if (pathname === '/api/admin/etat' && m === 'GET') return json({ etat: await signatureEtat(env) }, { headers: { 'cache-control': 'no-store' } });
           if (pathname === '/api/admin' && m === 'POST') return await adminEcrire(request, env);
         }

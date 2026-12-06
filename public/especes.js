@@ -40,6 +40,20 @@ window.EXERCICES = [
   { k: 'panne_air', nom: "Panne d'air" }
 ];
 
+/* Spots connus : leur position se remplit toute seule dans l'admin.
+   Positions approchées (à quelques centaines de mètres) : corrige-les avec « Ma position » sur place.
+   « mots » : il suffit que le nom tapé contienne l'un d'eux. */
+window.SPOTS = [
+  { nom: 'Les 3 épaves', ile: 'Tahiti', lat: -17.5440, lon: -149.6085, mots: ['3 epaves', 'trois epaves', 'epaves de faa', 'catalina', 'aquarium'] },
+  { nom: 'Vallée blanche', ile: 'Tahiti', lat: -17.5530, lon: -149.6200, mots: ['vallee blanche'] },
+  { nom: 'La Source', ile: 'Tahiti', lat: -17.6339, lon: -149.6197, mots: ['source', '3 pitons', 'trois pitons'] }
+];
+
+window.trouverSpot = (nom) => {
+  const n = String(nom || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  return n ? window.SPOTS.find(s => s.mots.some(m => n.includes(m))) || null : null;
+};
+
 /* Océan, lagon, dérivante */
 window.MILIEUX = [
   { k: 'ocean', nom: 'Océan' },

@@ -706,7 +706,7 @@
 
     <section data-onglet="outils" data-nom="Corbeille" id="s-corbeille">
       <h2>Corbeille</h2>
-      <p class="aide">Les transferts et notes supprimés restent ici 30 jours, puis disparaissent pour de bon.</p>
+      <p class="aide">Les transferts, notes et demandes de fichiers supprimés restent ici 30 jours, puis disparaissent pour de bon (le ménage se fait chaque nuit à 4 h). Pendant ce temps, leur lien ne marche plus pour personne.</p>
       <div class="liste" id="liste-corbeille"></div>
     </section>
 
@@ -1069,10 +1069,12 @@
   const afficherVersion = async () => {
     const v = D.version || {}, el = $('#version');
     const quand = v.date ? new Date(v.date).toLocaleString('fr-FR', { timeZone: 'Pacific/Tahiti', dateStyle: 'long', timeStyle: 'short' }) : 'date inconnue';
-    el.innerHTML = `<div class="ligne-v"><span>🌺 Version</span><b class="num">${echappe(v.nom || '?')}</b><span class="aide" style="margin:0">mise en ligne le ${quand} (heure de Tahiti)</span></div><div id="maj-dispo" class="aide" style="margin:0">Recherche de mises à jour…</div>`;
+    el.innerHTML = `<div class="ligne-v"><span>🌺 Version</span><b class="num" id="version-num">${echappe(v.nom || '…')}</b><span class="aide" style="margin:0">mise en ligne le ${quand} (heure de Tahiti)</span></div><div id="version-titre" class="aide" style="margin:0" hidden></div><div id="maj-dispo" class="aide" style="margin:0">Recherche de mises à jour…</div>`;
     try {
       const r = await fetch('/api/admin/maj' + (verifierFrais ? '?frais=1' : ''), { headers: { 'x-cle': cle } }); verifierFrais = false; const d = await r.json();
       if (!r.ok) throw new Error(d.erreur);
+      // Le numéro suit tout seul la dernière mise à jour installée (#27 → v27)
+      if (d.version) { $('#version-num').textContent = 'v' + d.version.numero; const t = $('#version-titre'); t.hidden = false; t.textContent = 'Dernière nouveauté : ' + d.version.titre; }
       $('#maj-dispo').outerHTML = d.prs.length ? d.prs.map(p => `<div class="maj">⬆️ <b>Mise à jour disponible</b> : ${echappe(p.titre)}
           <div class="ligne" style="margin:6px 0 0;gap:12px"><a href="${p.apercu}" target="_blank" rel="noopener">Voir l'aperçu</a><a href="${p.url}" target="_blank" rel="noopener">Installer sur GitHub (#${p.numero})</a></div></div>`).join('')
         : '<div class="aide" style="margin:0">✅ Le site est à jour.</div>';
@@ -1280,18 +1282,26 @@
     $('#choix-photos').innerHTML = ph.length
       ? ph.map(f => `<label title="${echappe(f.legende || f.nom)}"><input type="checkbox" value="${f.id}"${photos.includes(f.id) ? ' checked' : ''}><img src="${f.url}" alt="${echappe(f.legende || f.nom)}" loading="lazy"></label>`).join('')
       : '<p class="vide">Aucune photo publique. Envoie-en d\'abord dans Fichiers.</p>';
-    $('#spots-connus').innerHTML = Object.values(spotsConnus()).map(p => `<option value="${echappe(p.spot)}">`).join('');
+    const noms = new Set(Object.values(spotsConnus()).map(p => p.spot));
+    (window.SPOTS || []).forEach(s => { if (![...noms].some(n => window.trouverSpot(n) === s)) noms.add(s.nom); });
+    $('#spots-connus').innerHTML = [...noms].map(n => `<option value="${echappe(n)}">`).join('');
   };
   const finPlongee = () => { plongeeEditee = null; $('#form-plongee-titre').textContent = 'Nouvelle plongée'; $('#btn-plongee').textContent = 'Ajouter'; };
   $('[data-ouvre="form-plongee"]').addEventListener('click', () => {
     finPlongee(); remplirChoixPlongee();
     setTimeout(() => { if (!fp.jour.value) fp.jour.value = new Date().toLocaleDateString('en-CA'); });
   });
-  // Un spot déjà plongé reprend son île et sa position
+  // Un spot déjà plongé reprend son île et sa position ; sinon, un spot connu de Tahiti (especes.js)
+  const positionSpot = (spot) => {
+    const p = spotsConnus()[String(spot || '').trim().toLowerCase()];
+    if (p && p.lat != null) return p;
+    const s = window.trouverSpot && window.trouverSpot(spot);
+    return s ? { ile: s.ile, lat: s.lat, lon: s.lon } : p || null;
+  };
   fp.spot.addEventListener('change', () => {
-    const p = spotsConnus()[fp.spot.value.trim().toLowerCase()]; if (!p) return;
+    const p = positionSpot(fp.spot.value); if (!p) return;
     if (!fp.ile.value) fp.ile.value = p.ile || '';
-    if (!fp.lat.value && p.lat != null) { fp.lat.value = p.lat; fp.lon.value = p.lon; }
+    if (!fp.lat.value && p.lat != null) { fp.lat.value = p.lat; fp.lon.value = p.lon; toast('Position du spot ajoutée 📍'); }
   });
   $('#plongee-position').addEventListener('click', () => {
     if (!navigator.geolocation) return toast('Position indisponible sur cet appareil');
@@ -1351,7 +1361,9 @@
     bouton.disabled = true;
     for (const p of liste) {
       if (!p || deja.has(cle(p))) { ignorees++; continue; }
-      if (!(await action({ ...p, action: 'plongee_ajouter' }, err, true))) break;
+      const pos = p.lat == null || p.lat === '' ? positionSpot(p.spot) : null;
+      const complet = pos && pos.lat != null ? { ile: pos.ile, ...p, lat: pos.lat, lon: pos.lon } : p;
+      if (!(await action({ ...complet, action: 'plongee_ajouter' }, err, true))) break;
       deja.add(cle(p)); ajoutees++;
     }
     bouton.disabled = false;
@@ -1834,7 +1846,7 @@
       ...(D.outils.notes || []).filter(n => n.supprime).map(n => ({ type: 'note', id: n.id, nom: n.titre || n.apercu.slice(0, 40) || 'Note', i: '📝', quand: n.supprime })),
       ...(D.outils.demandes || []).filter(d => d.supprime).map(d => ({ type: 'demande', id: d.id, nom: d.titre || 'Demande du ' + dateFr(d.cree), i: '📥', quand: d.supprime }))].sort((a, b) => b.quand - a.quand);
     $('#liste-corbeille').innerHTML = el.length ? el.map(x => `<div class="carte" id="item-corbeille-${x.id}"><div class="ico">${x.i}</div>
-      <div class="corps"><div class="titre">${echappe(x.nom)}</div><small>Supprimé définitivement dans ${pluriel(restants(x.quand), 'jour')}</small></div>
+      <div class="corps"><div class="titre">${echappe(x.nom)}</div><small>${restants(x.quand) ? 'Supprimé définitivement dans ' + pluriel(restants(x.quand), 'jour') : 'Supprimé définitivement cette nuit'}</small></div>
       <button type="button" class="petit gris" data-restaurer="${x.type}:${x.id}">Restaurer</button>
       <button type="button" class="petit" data-effacer="${x.type}:${x.id}" aria-label="Supprimer définitivement">🗑</button></div>`).join('') : '<p class="vide">La corbeille est vide.</p>';
   };

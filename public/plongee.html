@@ -85,6 +85,22 @@
   .chiffres dd small { font-size: .35em; margin-left: .1em; color: #fff; text-transform: none; }
   @media (max-width: 700px) { .chiffres { grid-template-columns: 1fr 1fr; row-gap: 28px; } }
 
+  /* ================= Badges : des écussons de plongeur ================= */
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: clamp(12px, 2vw, 20px); margin: 0; padding: 0; list-style: none; }
+  .badge { position: relative; display: grid; justify-items: center; text-align: center; gap: .35rem; padding: 18px 10px 14px; border-radius: 20px;
+    background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+  .badge .ecusson { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 2.1rem; line-height: 1;
+    background: radial-gradient(circle at 35% 30%, #FFE28A, var(--soleil) 55%, #D99A12); box-shadow: 0 0 0 4px rgba(255,255,255,.9), 0 0 0 7px var(--soleil), 0 10px 24px rgba(0,0,0,.3); }
+  .badge b { font-size: .98rem; line-height: 1.15; }
+  .badge small { font-size: .8125rem; opacity: .8; }
+  .badge.bloque { background: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); }
+  .badge.bloque .ecusson { background: rgba(255,255,255,.08); box-shadow: 0 0 0 2px rgba(255,255,255,.3); filter: grayscale(1); opacity: .45; }
+  .badge.bloque b { opacity: .6; font-weight: 600; }
+  .badge .barre { width: 70%; height: 5px; border-radius: 5px; background: rgba(255,255,255,.18); overflow: hidden; }
+  .badge .barre i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--soleil); border-radius: 5px; }
+  .badge.nouveau .ecusson { animation: brille 2.4s ease-in-out infinite; }
+  @keyframes brille { 50% { box-shadow: 0 0 0 4px rgba(255,255,255,.9), 0 0 0 7px var(--soleil), 0 0 28px 10px rgba(255,201,60,.55); } }
+
   /* ================= Carte ================= */
   .carte-iles { position: relative; border-radius: 28px; overflow: hidden; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
   .carte-iles svg { display: block; width: 100%; height: auto; }
@@ -162,7 +178,7 @@
   .monte.vu { opacity: 1; transform: none; }
 
   @media (prefers-reduced-motion: reduce) {
-    .rayons, .bulles i, .descends svg, .spot circle.o { animation: none; }
+    .rayons, .bulles i, .descends svg, .spot circle.o, .badge.nouveau .ecusson { animation: none; }
     .bulles { display: none; }
     .monte { opacity: 1; transform: none; transition: none; }
     .eau { transition: none; }
@@ -317,8 +333,59 @@
     </article>`;
   };
 
-  const afficher = (plongees, demo) => {
+  /* ---------- Badges : débloqués tout seuls en relisant le carnet dans l'ordre ---------- */
+  const REQUINS = ['requin_pointe_noire', 'requin_pointe_blanche', 'requin_gris', 'requin_citron', 'requin_marteau'];
+  const BADGES = [
+    { e: '🫧', nom: 'Première bulle', ok: s => s.n >= 1 },
+    { e: '🎓', nom: 'Niveau 1 validé', ok: s => s.n1 && s.explo, aide: 'une plongée d\'exploration après la formation N1' },
+    { e: '🔟', nom: '10 plongées', obj: s => [s.n, 10] },
+    { e: '🏅', nom: '25 plongées', obj: s => [s.n, 25] },
+    { e: '🏆', nom: '50 plongées', obj: s => [s.n, 50] },
+    { e: '🌊', nom: 'Première dérivante', ok: s => s.derive >= 1 },
+    { e: '📏', nom: 'Cap des 20 m', obj: s => [s.prof, 20, 'm'] },
+    { e: '⚓', nom: 'Cap des 30 m', obj: s => [s.prof, 30, 'm'] },
+    { e: '⏱️', nom: '10 heures sous l\'eau', obj: s => [Math.floor(s.minutes / 60), 10, 'h'] },
+    { e: '🐢', nom: 'Ami des honu', obj: s => [s.esp.honu || 0, 5, 'rencontres'] },
+    { e: '🐋', nom: 'Rencontre avec une baleine', ok: s => s.esp.baleine },
+    { e: '🦈', nom: 'Premier requin', ok: s => REQUINS.some(k => s.esp[k]) },
+    { e: '🪽', nom: 'Raie manta', ok: s => s.esp.raie_manta },
+    { e: '🐠', nom: '10 espèces croisées', obj: s => [Object.keys(s.esp).length, 10] },
+    { e: '📍', nom: '5 spots différents', obj: s => [s.spots.size, 5] },
+    { e: '🏝️', nom: '3 îles plongées', obj: s => [s.iles.size, 3] }
+  ];
+  const calculerBadges = (chrono) => {
+    const s = { n: 0, minutes: 0, prof: 0, derive: 0, esp: {}, spots: new Set(), iles: new Set(), n1: false, explo: false };
+    const gagne = {};
+    const atteint = (b) => b.ok ? !!b.ok(s) : (([v, max]) => v >= max)(b.obj(s));
+    chrono.forEach(p => {
+      s.n++; s.minutes += p.duree || 0; s.prof = Math.max(s.prof, p.profondeur || 0);
+      if ((p.milieu || []).includes('derivante')) s.derive++;
+      p.especes.forEach(k => { s.esp[k] = (s.esp[k] || 0) + 1; });
+      s.spots.add(p.spot.trim().toLowerCase()); if (p.ile) s.iles.add(p.ile.trim().toLowerCase());
+      if (/niveau\s*1|\bn1\b|\bow\b|open water/i.test(p.formation || '')) s.n1 = true;
+      else if (s.n1 && !p.formation && !(p.exercices || []).length) s.explo = true;
+      BADGES.forEach((b, i) => { if (!(i in gagne) && atteint(b)) gagne[i] = p.jour; });
+    });
+    return BADGES.map((b, i) => {
+      const progres = b.obj ? b.obj(s) : null;
+      return { ...b, quand: gagne[i] || null, progres };
+    });
+  };
+  const dateCourte = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const badgesHTML = (badges, dernier) => badges.map(b => {
+    const [v, max, unite] = b.progres || [];
+    const detail = b.quand ? `le ${dateCourte(b.quand)}` : b.progres ? `${nb(Math.min(v, max), 1)} / ${max}${unite ? ' ' + unite : ''}` : (b.aide || 'à débloquer');
+    return `<li class="badge${b.quand ? '' : ' bloque'}${b.quand && b.quand === dernier ? ' nouveau' : ''}">
+      <span class="ecusson" aria-hidden="true">${b.e}</span><b>${echappe(b.nom)}</b>
+      ${!b.quand && b.progres ? `<span class="barre" aria-hidden="true"><i style="--v:${clamp(v / max).toFixed(3)}"></i></span>` : ''}
+      <small>${b.quand ? '' : '<span class="vh">À débloquer : </span>'}${detail}</small></li>`;
+  }).join('');
+
+  const afficher = (liste, demo) => {
     const z = $('#contenu');
+    // Spot connu sans position notée : il prend sa place sur la carte quand même
+    const plongees = liste.map(p => { const s = p.lat == null && window.trouverSpot ? window.trouverSpot(p.spot) : null;
+      return s ? { ...p, lat: s.lat, lon: s.lon, ile: p.ile || s.ile } : p; });
     if (!plongees.length) {
       z.innerHTML = `<section class="vide"><p class="note">Le carnet se remplit bientôt… les premières plongées arrivent ! 🤿</p><a href="/galerie">En attendant, la galerie</a></section>`;
       return;
@@ -332,6 +399,7 @@
     const pasVues = (window.ESPECES || []).filter(e => !compte[e.k]);
     const chrono = [...plongees].sort((a, b) => a.jour.localeCompare(b.jour) || a.id - b.id);
     numero = Object.fromEntries(chrono.map((p, i) => [p.id, i + 1]));
+    const badges = calculerBadges(chrono);
     const parMilieu = {};
     plongees.forEach(p => (p.milieu || []).forEach(k => { if (MIL[k]) parMilieu[k] = (parMilieu[k] || 0) + 1; }));
     const milieux = (window.MILIEUX || []).filter(m => parMilieu[m.k])
@@ -354,6 +422,11 @@
           <div><dt>espèces croisées</dt><dd class="d">${vues.length}</dd></div>
         </dl>
         ${milieux.length ? `<p class="milieux note">${milieux.join(' · ')}</p>` : ''}
+      </section>
+      <section class="monte" aria-labelledby="t-badges">
+        <h2 class="d" id="t-badges">Mes badges</h2>
+        <p class="note">${badges.filter(b => b.quand).length} sur ${badges.length} débloqués, la suite sous l'eau</p>
+        <ul class="badges">${badgesHTML([...badges.filter(b => b.quand).sort((a, b) => b.quand.localeCompare(a.quand)), ...badges.filter(b => !b.quand)], chrono[chrono.length - 1].jour)}</ul>
       </section>
       ${Object.keys(plongees.filter(dansZone)).length || Object.keys(ailleurs).length ? `
       <section class="monte" aria-labelledby="t-carte">
