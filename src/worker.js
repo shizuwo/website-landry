@@ -221,7 +221,8 @@ function lireCadre(v) {
 const urlFichier = (f) => `/f/${f.id}/${encodeURIComponent(f.nom)}${f.taille && String(f.type || '').startsWith('image/') ? '?v=' + f.taille : ''}`;
 const urlCourte = (f) => `/f/${f.id}`;
 const actif = (v, defaut = true) => (v === null || v === undefined || v === '' ? defaut : v === '1');
-const stockageUtilise = async (env) => (await env.DB.prepare('SELECT (SELECT COALESCE(SUM(taille), 0) FROM fichiers) + (SELECT COALESCE(SUM(f.taille), 0) FROM transfert_fichiers f JOIN transferts t ON t.id = f.transfert WHERE t.vide = 0) AS t').first('t')) || 0;
+// La corbeille compte : ses fichiers sont encore dans le stockage pendant 30 jours
+const stockageUtilise = async (env) => { await assurerTables(env); return (await env.DB.prepare('SELECT (SELECT COALESCE(SUM(taille), 0) FROM fichiers) + (SELECT COALESCE(SUM(taille), 0) FROM corbeille_fichiers) + (SELECT COALESCE(SUM(f.taille), 0) FROM transfert_fichiers f JOIN transferts t ON t.id = f.transfert WHERE t.vide = 0) AS t').first('t')) || 0; };
 const fichierPublic = (f, now = Date.now()) => f && !f.mdp && (!f.expire || f.expire > now);
 
 /* ================= Public ================= */
@@ -564,6 +565,9 @@ async function nettoyerExpires(env) {
   // Corbeille : 30 jours, puis suppression définitive ; les fiches terminées disparaissent aussi après 30 jours
   const { results: vieux } = await env.DB.prepare('SELECT id FROM transferts WHERE (supprime IS NOT NULL AND supprime <= ?) OR (vide = 1 AND supprime IS NULL AND COALESCE(fini, expire, cree) <= ?)').bind(now - 30 * 864e5, now - 30 * 864e5).all();
   for (const t of vieux) await effacerTransfert(env, t.id);
+  await assurerTables(env);
+  const { results: fichiersVieux } = await env.DB.prepare('SELECT id FROM corbeille_fichiers WHERE supprime <= ?').bind(now - 30 * 864e5).all();
+  for (let i = 0; i < fichiersVieux.length; i += 50) await effacerFichiersCorbeille(env, fichiersVieux.slice(i, i + 50).map(f => f.id));
   await env.DB.prepare('DELETE FROM notes WHERE (supprime IS NOT NULL AND supprime <= ?) OR (expire IS NOT NULL AND expire <= ?) OR (lu IS NOT NULL AND lu <= ?)').bind(now - 30 * 864e5, now - 30 * 864e5, now - 30 * 864e5).run();
   // Envois en morceaux abandonnés depuis plus de 2 jours
   const { results: abandons } = await env.DB.prepare('SELECT id, cle, upload_id FROM transfert_fichiers WHERE en_cours = 1 AND cree <= ?').bind(now - 2 * 864e5).all();
@@ -1092,9 +1096,10 @@ async function adminLire(env) {
   ]);
   const { results: blocs } = await DB.prepare('SELECT id, url, type, ref, ordre, actif FROM blocs ORDER BY ordre, id').all();
   await assurerTables(env);
-  const [{ results: plongees }, { results: scores }] = await Promise.all([
+  const [{ results: plongees }, { results: scores }, { results: fichiersCorbeille }] = await Promise.all([
     DB.prepare('SELECT * FROM plongees ORDER BY jour DESC, id DESC').all(),
-    DB.prepare('SELECT id, pseudo, score, cree FROM scores ORDER BY score DESC, cree ASC LIMIT 50').all()
+    DB.prepare('SELECT id, pseudo, score, cree FROM scores ORDER BY score DESC, cree ASC LIMIT 50').all(),
+    DB.prepare('SELECT id, nom, type, taille, supprime FROM corbeille_fichiers ORDER BY supprime DESC').all()
   ]);
   const r = Object.fromEntries(reglages.results.map(x => [x.cle, x.valeur]));
   const photos = {};
@@ -1114,7 +1119,7 @@ async function adminLire(env) {
     statuts: lireJSON(r.statuts, r.statut ? [r.statut] : []), statut_hasard: actif(r.statut_hasard, false),
     blocs,
     plongees: plongees.map(p => ({ ...p, especes: lireJSON(p.especes, []), photos: lireJSON(p.photos, []), milieu: lireJSON(p.milieu, []),
-      formation: p.formation || '', exercices: lireJSON(p.exercices, []) })), scores,
+      formation: p.formation || '', exercices: lireJSON(p.exercices, []) })), scores, fichiersCorbeille,
     playlist: (() => { const p = lireJSON(r.playlist, null); return Array.isArray(p) ? p : (r.musique_id ? [{ id: r.musique_id, titre: r.musique_titre || '', artiste: r.musique_artiste || '' }] : []); })(),
     live: { actif: actif(r.live_actif, false), lien: r.live_lien || '', texte: r.live_texte || '' },
     theme: r.theme || 'auto', theme_du_jour: themeDuJour(Date.now(), r.anniversaire || ''), anniversaire: r.anniversaire || '', fete_messages: lireJSON(r.fete_messages, {}),
@@ -1490,14 +1495,40 @@ async function adminEcrire(request, env) {
     case 'fichier_bouger':
       await deplacer(DB, 'fichiers', 'WHERE galerie = 1', c.id, c.sens);
       break;
+    // Fichier supprimé : il part 30 jours à la corbeille (sa fiche y est rangée telle quelle, le fichier reste dans R2).
+    // Hors de la table fichiers, il disparaît aussitôt de partout : lien, galerie, album, accueil, carnet.
     case 'fichier_supprimer': {
-      const f = await DB.prepare('SELECT cle FROM fichiers WHERE id = ?').bind(c.id).first();
-      if (f && env.FICHIERS) await env.FICHIERS.delete(f.cle);
+      await assurerTables(env);
+      const f = await DB.prepare('SELECT * FROM fichiers WHERE id = ?').bind(String(c.id)).first();
+      if (!f) break;
+      const { results: regl } = await DB.prepare("SELECT cle, valeur FROM reglages WHERE (cle LIKE 'photo:%' AND valeur = ?) OR cle = ?").bind(f.id, 'cadre:f:' + f.id).all();
       await DB.batch([
-        DB.prepare('DELETE FROM fichiers WHERE id = ?').bind(c.id),
-        DB.prepare("DELETE FROM reglages WHERE cle LIKE 'photo:%' AND valeur = ?").bind(c.id),
-        DB.prepare('DELETE FROM reglages WHERE cle = ?').bind('cadre:f:' + c.id)
+        DB.prepare('INSERT OR REPLACE INTO corbeille_fichiers (id, ligne, reglages, nom, type, taille, supprime) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(f.id, JSON.stringify(f), JSON.stringify(regl), f.nom, f.type, f.taille, Date.now()),
+        DB.prepare('DELETE FROM fichiers WHERE id = ?').bind(f.id),
+        DB.prepare("DELETE FROM reglages WHERE cle LIKE 'photo:%' AND valeur = ?").bind(f.id),
+        DB.prepare('DELETE FROM reglages WHERE cle = ?').bind('cadre:f:' + f.id)
       ]);
+      break;
+    }
+    case 'fichier_restaurer': {
+      await assurerTables(env);
+      const r = await DB.prepare('SELECT ligne, reglages FROM corbeille_fichiers WHERE id = ?').bind(String(c.id)).first();
+      if (!r) return erreur('Ce fichier n\'est plus dans la corbeille.', 404);
+      const f = lireJSON(r.ligne, null);
+      const cols = Object.keys(f || {}).filter(k => /^[a-z_]+$/.test(k));
+      if (!f || !cols.includes('id')) return erreur('Fiche du fichier illisible.');
+      await DB.batch([
+        DB.prepare(`INSERT OR REPLACE INTO fichiers (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).bind(...cols.map(k => f[k])),
+        // Il reprend sa place sur l'accueil, sauf si une autre photo l'a prise entre-temps
+        ...lireJSON(r.reglages, []).map(g => DB.prepare('INSERT OR IGNORE INTO reglages (cle, valeur) VALUES (?, ?)').bind(g.cle, g.valeur)),
+        DB.prepare('DELETE FROM corbeille_fichiers WHERE id = ?').bind(f.id)
+      ]);
+      break;
+    }
+    case 'fichier_effacer': {
+      await assurerTables(env);
+      await effacerFichiersCorbeille(env, [String(c.id)]);
       break;
     }
 
@@ -1606,7 +1637,9 @@ async function assurerTables(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS plongees (id INTEGER PRIMARY KEY AUTOINCREMENT, jour TEXT NOT NULL, spot TEXT NOT NULL, ile TEXT NOT NULL DEFAULT '',
       lat REAL, lon REAL, profondeur REAL, duree INTEGER, temperature REAL, visibilite INTEGER, especes TEXT NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '',
       photos TEXT NOT NULL DEFAULT '[]', cree INTEGER NOT NULL)`),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, score INTEGER NOT NULL, cree INTEGER NOT NULL)')
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, score INTEGER NOT NULL, cree INTEGER NOT NULL)'),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS corbeille_fichiers (id TEXT PRIMARY KEY, ligne TEXT NOT NULL, reglages TEXT NOT NULL DEFAULT '[]', nom TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT '', taille INTEGER NOT NULL DEFAULT 0, supprime INTEGER NOT NULL)`)
   ]);
   // Trajectoire de la partie, pour le fantôme du jeu (ajoutée après coup : la colonne peut déjà exister)
   try { await env.DB.prepare('ALTER TABLE scores ADD COLUMN trace TEXT').run(); } catch {}
@@ -1622,6 +1655,16 @@ const nombreBorne = (v, min, max) => {
   const n = +String(v).replace(',', '.');
   return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 10) / 10 : null;
 };
+
+// Efface pour de bon des fichiers de la corbeille (stockage R2 + fiche)
+async function effacerFichiersCorbeille(env, ids) {
+  if (!ids.length) return;
+  const marques = ids.map(() => '?').join(',');
+  const { results } = await env.DB.prepare(`SELECT ligne FROM corbeille_fichiers WHERE id IN (${marques})`).bind(...ids).all();
+  const cles = results.map(r => (lireJSON(r.ligne, {}) || {}).cle).filter(Boolean);
+  if (env.FICHIERS && cles.length) await env.FICHIERS.delete(cles);
+  await env.DB.prepare(`DELETE FROM corbeille_fichiers WHERE id IN (${marques})`).bind(...ids).run();
+}
 
 async function plongeesPubliques(env) {
   await assurerTables(env);

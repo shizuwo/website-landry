@@ -706,7 +706,7 @@
 
     <section data-onglet="outils" data-nom="Corbeille" id="s-corbeille">
       <h2>Corbeille</h2>
-      <p class="aide">Les transferts, notes et demandes de fichiers supprimés restent ici 30 jours, puis disparaissent pour de bon (le ménage se fait chaque nuit à 4 h). Pendant ce temps, leur lien ne marche plus pour personne.</p>
+      <p class="aide">Les fichiers, transferts, notes et demandes de fichiers supprimés restent ici 30 jours, puis disparaissent pour de bon (le ménage se fait chaque nuit à 4 h). Pendant ce temps, leur lien ne marche plus pour personne.</p>
       <div class="liste" id="liste-corbeille"></div>
     </section>
 
@@ -1844,9 +1844,11 @@
     const now = Date.now(), restants = (t) => Math.max(0, Math.ceil((t + 30 * 864e5 - now) / 864e5));
     const el = [...(D.outils.transferts || []).filter(t => t.supprime && !t.demande).map(t => ({ type: 'transfert', id: t.id, nom: t.titre || 'Transfert du ' + dateFr(t.cree), i: '📦', quand: t.supprime })),
       ...(D.outils.notes || []).filter(n => n.supprime).map(n => ({ type: 'note', id: n.id, nom: n.titre || n.apercu.slice(0, 40) || 'Note', i: '📝', quand: n.supprime })),
-      ...(D.outils.demandes || []).filter(d => d.supprime).map(d => ({ type: 'demande', id: d.id, nom: d.titre || 'Demande du ' + dateFr(d.cree), i: '📥', quand: d.supprime }))].sort((a, b) => b.quand - a.quand);
+      ...(D.outils.demandes || []).filter(d => d.supprime).map(d => ({ type: 'demande', id: d.id, nom: d.titre || 'Demande du ' + dateFr(d.cree), i: '📥', quand: d.supprime })),
+      ...(D.fichiersCorbeille || []).map(f => ({ type: 'fichier', id: f.id, nom: f.nom, quand: f.supprime, detail: taille(f.taille),
+        i: f.type.startsWith('image/') ? '🖼️' : f.type.startsWith('video/') ? '🎬' : f.type.startsWith('audio/') ? '🎵' : '📄' }))].sort((a, b) => b.quand - a.quand);
     $('#liste-corbeille').innerHTML = el.length ? el.map(x => `<div class="carte" id="item-corbeille-${x.id}"><div class="ico">${x.i}</div>
-      <div class="corps"><div class="titre">${echappe(x.nom)}</div><small>${restants(x.quand) ? 'Supprimé définitivement dans ' + pluriel(restants(x.quand), 'jour') : 'Supprimé définitivement cette nuit'}</small></div>
+      <div class="corps"><div class="titre">${echappe(x.nom)}</div><small>${x.detail ? x.detail + ' · ' : ''}${restants(x.quand) ? 'Supprimé définitivement dans ' + pluriel(restants(x.quand), 'jour') : 'Supprimé définitivement cette nuit'}</small></div>
       <button type="button" class="petit gris" data-restaurer="${x.type}:${x.id}">Restaurer</button>
       <button type="button" class="petit" data-effacer="${x.type}:${x.id}" aria-label="Supprimer définitivement">🗑</button></div>`).join('') : '<p class="vide">La corbeille est vide.</p>';
   };
@@ -2005,7 +2007,9 @@
       { l: 'Réglages (nom, galerie, album…)', f: () => reglerFichier(f.id) },
       f.type.startsWith('image/') && { l: 'Pivoter à droite ↻', f: () => pivoter(f.id, 90) },
       f.type.startsWith('image/') && { l: 'Pivoter à gauche ↺', f: () => pivoter(f.id, -90) },
-      { l: 'Supprimer', danger: true, f: () => supprimer({ action: 'fichier_supprimer', id: f.id }, el, 'Fichier') }]; },
+      { l: 'Mettre à la corbeille', danger: true, f: async () => {
+        if (await action({ action: 'fichier_supprimer', id: f.id })) toast('Fichier mis à la corbeille (30 jours)', async () => { if (await action({ action: 'fichier_restaurer', id: f.id })) toast('Fichier restauré'); });
+      } }]; },
     transfert: (id, el) => { const t = D.outils.transferts.find(x => x.id === id); return [
       { l: 'Copier le lien', f: () => copier(`${SITE}/t/${id}`) },
       { l: 'QR code', f: () => montrerQr(`${SITE}/t/${id}`, t.titre || id) },
