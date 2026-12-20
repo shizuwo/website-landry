@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fff7f3">
+<title>Pour toi 💗</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d6245a' d='M16 29S3 21 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 21 16 29 16 29Z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<!--
+  Le site-surprise. Cette page ne contient AUCUNE info perso : textes, photos et musique
+  arrivent du serveur seulement après le bon code (réglages : admin → Réglages → Site-surprise).
+-->
+<style>
+  :root {
+    --rasp: #d6245a; --nuit: #6d0718; --rose: #ffd6de; --or: #ffb627; --creme: #fff7f3; --encre: #2a0f17; --doux: #7a4a57;
+    --rouge-fond: radial-gradient(120% 90% at 50% 35%, #c8143a 0%, #9b0c2c 45%, #6d0718 100%);
+    --ease: cubic-bezier(.22, 1, .36, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: var(--creme); color: var(--encre); font: 400 17px/1.55 "DM Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+  h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 800; line-height: 1.05; margin: 0; letter-spacing: -.01em; }
+  .main { font-family: Caveat, cursive; font-weight: 700; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--or); outline-offset: 3px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [hidden] { display: none !important; }
+
+  /* Boutons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 52px; padding: 0 1.6rem; border-radius: 999px;
+    background: var(--rasp); color: #fff; font-weight: 700; font-size: 1.05rem; box-shadow: 0 10px 24px -10px rgba(214,36,90,.7);
+    transition: transform .25s var(--ease), box-shadow .25s; }
+  .btn:active { transform: scale(.96); }
+  .btn.clair { background: #fff; color: var(--rasp); box-shadow: 0 10px 24px -12px rgba(0,0,0,.35); }
+  .btn.verre { background: rgba(255,255,255,.16); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .lien { text-decoration: underline; text-underline-offset: 3px; color: var(--doux); font-size: .95rem; min-height: 44px; padding: 0 .6rem; }
+
+  /* Écrans : un seul visible à la fois */
+  .ecran { position: fixed; inset: 0; display: none; height: 100dvh; }
+  .ecran.on { display: block; }
+  .ecran.centre.on { display: grid; }
+  .ecran:not(.on) { display: none !important; }
+  .defile { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .centre { display: grid; place-items: center; text-align: center; padding: max(72px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom)); }
+
+  /* ================= 1. Code secret ================= */
+  #s-code { background: radial-gradient(90% 60% at 50% 30%, #fff 0%, var(--creme) 70%, #ffe9ee 100%); }
+  #s-code .boite { display: grid; justify-items: center; gap: 18px; width: 100%; max-width: 340px; }
+  .coeur-bat { width: 64px; height: 64px; color: var(--rasp); filter: drop-shadow(0 8px 16px rgba(214,36,90,.35)); animation: bat var(--bat, 1.4s) ease-in-out infinite; }
+  @keyframes bat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.16); } 28% { transform: scale(1); } 42% { transform: scale(1.1); } 70% { transform: scale(1); } }
+  #s-code h1 { font-size: clamp(1.7rem, 7vw, 2.1rem); color: var(--nuit); }
+  #s-code .sous { margin: -8px 0 0; color: var(--doux); }
+  .points { display: flex; gap: 14px; height: 26px; align-items: center; }
+  .points svg { width: 22px; height: 22px; transition: transform .3s var(--ease); }
+  .points svg path { fill: transparent; stroke: #e7b3c0; stroke-width: 2.2; transition: fill .25s, stroke .25s; }
+  .points svg.plein { transform: scale(1.12); }
+  .points svg.plein path { fill: var(--rasp); stroke: var(--rasp); }
+  .points.faux svg path { fill: #c9b1b8; stroke: #c9b1b8; }
+  .points.tremble { animation: tremble .45s; }
+  @keyframes tremble { 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+  .taquin { min-height: 2.6em; margin: 0; font-size: 1.55rem; line-height: 1.15; color: var(--rasp); }
+  .clavier { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 22px; }
+  .clavier button { position: relative; width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: #fff; font: 500 1.75rem "DM Sans", sans-serif; color: var(--encre);
+    box-shadow: 0 6px 18px -8px rgba(109,7,24,.35), inset 0 0 0 1px rgba(214,36,90,.08); transition: transform .15s var(--ease); }
+  .clavier button:active { transform: scale(.92); }
+  .clavier button.effacer { background: transparent; box-shadow: none; color: var(--doux); font-size: 1rem; }
+  .onde { position: absolute; border-radius: 50%; background: rgba(214,36,90,.25); pointer-events: none; transform: scale(0); animation: onde .55s ease-out forwards; }
+  @keyframes onde { to { transform: scale(2.6); opacity: 0; } }
+  @media (max-height: 640px) { .clavier { grid-template-columns: repeat(3, 66px); gap: 12px 20px; } .clavier button { width: 66px; height: 66px; } #s-code .boite { gap: 12px; } }
+
+  /* Pétales qui flottent (fond du clavier, transitions) */
+  .petales { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .petale { position: absolute; top: -40px; width: 14px; height: 18px; border-radius: 80% 0 80% 0; opacity: .75; animation: tombe linear infinite; }
+  @keyframes tombe { to { transform: translate(var(--dx, 40px), 110vh) rotate(var(--r, 540deg)); } }
+
+  /* ================= 2. Le mur de fleurs ================= */
+  #fleurs { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 50; pointer-events: none; display: none; }
+
+  /* ================= 3. Révélation : fond rouge et polaroïds ================= */
+  #s-revel { background: var(--rouge-fond); overflow: hidden; touch-action: none; }
+  .bokeh { position: absolute; inset: 0; pointer-events: none; }
+  .bokeh i { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255,214,140,.9), rgba(255,182,39,0) 70%); animation: flotte ease-in-out infinite alternate; }
+  @keyframes flotte { to { transform: translate(var(--fx), var(--fy)); opacity: .25; } }
+  .pola { position: absolute; left: 0; top: 0; width: var(--pw); padding: calc(var(--pw) * .06) calc(var(--pw) * .06) calc(var(--pw) * .22); background: #fffdf9; border-radius: 3px; touch-action: none; cursor: grab;
+    box-shadow: 0 18px 34px -12px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.2); will-change: transform; user-select: none; -webkit-user-select: none; perspective: 900px; }
+  .pola:active { cursor: grabbing; }
+  .pola .carte { position: relative; transform-style: preserve-3d; transition: transform .7s var(--ease); }
+  .pola.retourne .carte { transform: rotateY(180deg); }
+  .pola .face, .pola .dos { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .pola .face { position: relative; aspect-ratio: 1; overflow: hidden; background: #2a0f17; }
+  .pola .face img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .pola .face .dev { position: absolute; inset: 0; background: #f4efe6; transition: opacity 2.6s ease-out; }
+  .pola.developpe .face .dev { opacity: 0; }
+  .pola .face img { filter: saturate(.2) brightness(1.5); transition: filter 3s ease-out; }
+  .pola.developpe .face img { filter: none; }
+  .pola .dos { position: absolute; inset: 0; transform: rotateY(180deg); background: #fffaf0; display: grid; place-items: center; padding: 10%; text-align: center;
+    font: 700 clamp(1.1rem, 4.6vw, 1.45rem)/1.1 Caveat, cursive; color: var(--nuit); }
+  .pola .legende { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font: 700 clamp(.95rem, 3.8vw, 1.2rem) Caveat, cursive; color: #5a2a36; padding: 0 6%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vide-photo { position: absolute; inset: 0; display: grid; place-items: center; }
+  .vide-photo svg { width: 34%; opacity: .55; }
+  .jetaime { position: absolute; left: 50%; top: 44%; width: min(92vw, 560px); translate: -50% -50%; pointer-events: none; z-index: 400; }
+  .jetaime svg { width: 100%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 2px 3px rgba(60,0,15,.6)) drop-shadow(0 6px 18px rgba(40,0,10,.55)); }
+  .jetaime text { font: 700 64px Caveat, cursive; fill: #fff; fill-opacity: 0; stroke: #fff; stroke-width: 1.4; stroke-dasharray: 900; stroke-dashoffset: 900; opacity: 0; }
+  .jetaime.ecrit text { opacity: 1; }
+  .jetaime.ecrit text { animation: trace 2.4s ease-in-out forwards, remplit .8s 1.9s ease forwards; }
+  .jetaime.ecrit text + text { animation-delay: 1.2s, 3s; }
+  @keyframes trace { to { stroke-dashoffset: 0; } }
+  @keyframes remplit { to { fill-opacity: 1; stroke-width: 0; } }
+  .astuce { position: absolute; left: 0; right: 0; bottom: calc(96px + env(safe-area-inset-bottom)); text-align: center; color: #ffd6de; font-size: .9rem; opacity: 0; transition: opacity .8s; pointer-events: none; z-index: 401; }
+  .suite { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 401; opacity: 0; transform: translateY(16px); transition: opacity .8s, transform .8s var(--ease); pointer-events: none; white-space: nowrap; }
+  .suite.on, .astuce.on { opacity: 1; transform: none; pointer-events: auto; }
+
+  /* Barre du haut : progression en cœurs + musique */
+  .barre { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 64px 8px; pointer-events: none; }
+  .progres { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px -10px rgba(109,7,24,.5); pointer-events: auto; }
+  .progres button { width: 34px; height: 34px; display: grid; place-items: center; color: #e7b3c0; transition: color .3s, transform .3s var(--ease); }
+  .progres button svg { width: 18px; height: 18px; }
+  .progres button.fait { color: var(--rasp); }
+  .progres button.ici { transform: scale(1.3); color: var(--rasp); }
+  .progres button:disabled { cursor: default; }
+  .progres i { width: 14px; height: 2px; border-radius: 2px; background: #f1c5cf; }
+  .musique { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 12px; z-index: 61; width: 44px; height: 44px; border-radius: 50%;
+    background: radial-gradient(circle, var(--rasp) 0 22%, #1b0a0f 23% 26%, #2a1218 27% 31%, #1b0a0f 32% 36%, #2a1218 37% 41%, #1b0a0f 42% 100%);
+    box-shadow: 0 6px 16px -6px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.08); }
+  .musique::after { content: ""; position: absolute; inset: 44% ; border-radius: 50%; background: #fff7f3; }
+  .musique.joue { animation: tourne 3.2s linear infinite; }
+  .musique.muet::before { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 3px; translate: -50% 0; rotate: 45deg; background: #fff; border-radius: 2px; z-index: 1; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+
+  /* Transition entre étapes : une vague de pétales */
+  #vague { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; }
+  #vague i { position: absolute; border-radius: 80% 0 80% 0; }
+
+  /* ================= 4. Notre histoire ================= */
+  #s-histoire { background: linear-gradient(#fff7f3, #ffeef1 60%, #ffe3ea); }
+  .histoire { position: relative; max-width: 560px; margin: 0 auto; padding: max(96px, calc(env(safe-area-inset-top) + 80px)) 22px 60px 56px; }
+  .titre-scene { font-size: clamp(2.3rem, 10vw, 3.4rem); color: var(--nuit); }
+  .titre-scene + .main { display: block; margin: 4px 0 30px; font-size: 1.6rem; color: var(--rasp); rotate: -2deg; }
+  .fil { position: absolute; left: 22px; top: 0; width: 24px; height: 100%; overflow: visible; pointer-events: none; }
+  .fil path { fill: none; stroke: var(--rasp); stroke-width: 2.5; stroke-linecap: round; }
+  .moment { position: relative; margin: 0 0 56px; opacity: 0; transform: translateY(40px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+  .moment.vu { opacity: 1; transform: none; }
+  .moment::before { content: ""; position: absolute; left: -41px; top: 10px; width: 16px; height: 16px; border-radius: 50%; background: var(--creme); border: 3px solid var(--rasp); box-shadow: 0 0 0 5px rgba(214,36,90,.12); }
+  .moment .date { font: 700 1.5rem Caveat, cursive; color: var(--rasp); }
+  .moment h3 { font-size: clamp(1.45rem, 6vw, 1.85rem); color: var(--nuit); margin: 2px 0 6px; }
+  .moment p { margin: 0; color: #5a3a43; }
+  .moment .photo { position: relative; margin: 14px 0 0; width: min(100%, 360px); padding: 10px 10px 34px; background: #fff; border-radius: 3px; box-shadow: 0 16px 30px -16px rgba(109,7,24,.5); rotate: var(--rot, -2deg); }
+  .moment .photo .cadre { position: relative; aspect-ratio: 4/3; overflow: hidden; background: #f4efe6; }
+  .moment .photo img { position: absolute; left: 0; width: 100%; height: 118%; top: -9%; object-fit: cover; will-change: transform; filter: saturate(.2) brightness(1.4); transition: filter 2.4s ease-out; }
+  .moment.vu .photo img { filter: none; }
+  .compteur { margin: 20px 0 30px; padding: 26px 18px; border-radius: 28px; background: var(--rouge-fond); color: #fff; text-align: center; box-shadow: 0 22px 40px -20px rgba(109,7,24,.8); }
+  .compteur .main { font-size: 1.7rem; }
+  .compteur .chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0 8px; }
+  .compteur .chiffres div { background: rgba(255,255,255,.12); border-radius: 16px; padding: 12px 2px 8px; }
+  .compteur b { display: block; font: 800 clamp(1.6rem, 8vw, 2.4rem)/1 Fraunces, serif; font-variant-numeric: tabular-nums; }
+  .compteur small { font-size: .8rem; opacity: .85; }
+  .fin-scene { display: grid; justify-items: center; gap: 10px; padding: 10px 0 30px; }
+
+  /* ================= 5. Quiz ================= */
+  #s-quiz { background: linear-gradient(160deg, #fff7f3, #ffe6ec); }
+  .quiz { width: 100%; max-width: 440px; }
+  .quiz .num { color: var(--doux); font-size: .95rem; margin: 0 0 8px; }
+  .quiz h2 { font-size: clamp(1.6rem, 7vw, 2.1rem); color: var(--nuit); margin-bottom: 22px; }
+  .reponses { display: grid; gap: 12px; }
+  .reponses button { position: relative; min-height: 58px; padding: 12px 20px; border-radius: 20px; background: #fff; text-align: left; font-weight: 500; font-size: 1.05rem;
+    box-shadow: 0 8px 20px -12px rgba(109,7,24,.45), inset 0 0 0 1.5px #f3cdd6; transition: transform .25s var(--ease), background .3s, color .3s, box-shadow .3s; }
+  .reponses button:active { transform: scale(.98); }
+  .reponses button.juste { background: var(--rasp); color: #fff; box-shadow: 0 10px 24px -10px rgba(214,36,90,.8); }
+  .reponses button.faux { background: #efe3e6; color: #9b8a8f; animation: tremble .45s; }
+  .reponses button.bonne { box-shadow: inset 0 0 0 2.5px var(--rasp); }
+  .reaction { min-height: 2.4em; margin: 16px 0 0; font: 700 1.5rem/1.15 Caveat, cursive; color: var(--rasp); }
+  .score { font: 800 clamp(3.4rem, 16vw, 4.6rem)/1 Fraunces, serif; color: var(--rasp); }
+  .gratter { position: relative; width: 100%; max-width: 360px; min-height: 190px; margin: 18px auto; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 16px 34px -16px rgba(109,7,24,.6); }
+  .gratter .secret { padding: 26px 22px; display: grid; place-items: center; min-height: 190px; font: 700 1.6rem/1.15 Caveat, cursive; color: var(--nuit); text-align: center; }
+  .gratter canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; transition: opacity .8s; cursor: crosshair; }
+  .coeur-vole { position: fixed; pointer-events: none; z-index: 70; color: var(--rasp); font-size: 22px; }
+
+  /* ================= 6. La lettre ================= */
+  #s-lettre { background: var(--rouge-fond); color: #fff; }
+  .enveloppe-zone { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 26px; padding: 24px; perspective: 1200px; }
+  .enveloppe { position: relative; width: min(84vw, 360px); aspect-ratio: 1.45; transition: transform 1s var(--ease), opacity .8s; }
+  .enveloppe .dos-env { position: absolute; inset: 0; background: #8e0f27; border-radius: 8px; box-shadow: 0 30px 50px -20px rgba(0,0,0,.6); }
+  .enveloppe .feuille { position: absolute; left: 6%; right: 6%; top: 8%; height: 84%; background: #fffaf0; border-radius: 4px; transition: transform 1.1s var(--ease); z-index: 1;
+    background-image: repeating-linear-gradient(transparent 0 22px, rgba(214,36,90,.12) 22px 23px); }
+  .enveloppe .poche { position: absolute; inset: 0; z-index: 2; background: linear-gradient(160deg, #c0163a, #a01030); clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%); border-radius: 8px; }
+  .enveloppe .rabat { position: absolute; left: 0; right: 0; top: 0; height: 62%; z-index: 3; background: linear-gradient(#b5143a, #96102e); clip-path: polygon(0 0, 100% 0, 50% 100%);
+    transform-origin: top; transition: transform .9s var(--ease); }
+  .enveloppe.ouverte .rabat { transform: rotateX(180deg); z-index: 0; }
+  .enveloppe.ouverte .feuille { transform: translateY(-62%); }
+  .cachet { position: absolute; left: 50%; top: 62%; z-index: 4; width: 74px; height: 74px; translate: -50% -50%; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffd27a, var(--or) 45%, #c47f0c); box-shadow: 0 6px 14px rgba(0,0,0,.45), inset 0 -3px 6px rgba(0,0,0,.25), inset 0 3px 4px rgba(255,255,255,.4);
+    display: grid; place-items: center; font: 800 2rem Fraunces, serif; color: #8a4f00; text-shadow: 0 1px 0 rgba(255,255,255,.4); animation: pulse 2s ease-in-out infinite; }
+  .cachet span { pointer-events: none; }
+  @keyframes pulse { 50% { box-shadow: 0 6px 14px rgba(0,0,0,.45), 0 0 0 10px rgba(255,182,39,.18), inset 0 -3px 6px rgba(0,0,0,.25); } }
+  .cachet.casse { animation: none; background: none; box-shadow: none; }
+  .cachet .moitie { position: absolute; inset: 0; border-radius: 50%; background: inherit; }
+  .indication { font: 700 1.6rem Caveat, cursive; color: #ffd6de; margin: 0; transition: opacity .5s; }
+  .lecture { position: absolute; inset: 0; overflow-y: auto; padding: max(80px, calc(env(safe-area-inset-top) + 66px)) 18px max(30px, env(safe-area-inset-bottom)); opacity: 0; transition: opacity 1s; }
+  .lecture.on { opacity: 1; }
+  .verre { max-width: 560px; margin: 0 auto; padding: 28px 24px; border-radius: 28px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.28);
+    backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 30px 60px -30px rgba(0,0,0,.6); }
+  .texte-lettre { margin: 0; font: 500 clamp(1.45rem, 5.6vw, 1.75rem)/1.32 Caveat, cursive; white-space: pre-wrap; min-height: 40vh; }
+  .plume { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -.15em; background: #ffd6de; animation: clignote 1s steps(1) infinite; }
+  @keyframes clignote { 50% { opacity: 0; } }
+  .signature { display: block; width: min(70%, 260px); margin: 12px 0 0 auto; overflow: visible; }
+  .signature text { font: 700 54px Caveat, cursive; fill: #fff; fill-opacity: 0; stroke: #fff; stroke-width: 1; stroke-dasharray: 360; stroke-dashoffset: 360; }
+  .signature.ecrit text { animation: trace 2s ease-in-out forwards, remplit .6s 1.6s forwards; }
+  .actions-lettre { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 22px 0 0; }
+
+  /* ================= 7. On se fait un date ? ================= */
+  #s-date { background: radial-gradient(100% 70% at 50% 20%, #fff 0%, var(--creme) 60%, #ffe3ea 100%); overflow: hidden; }
+  #s-date .scene { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: max(84px, calc(env(safe-area-inset-top) + 70px)) 20px max(24px, env(safe-area-inset-bottom)); overflow-y: auto; }
+  .gros-coeur { width: 92px; height: 92px; color: var(--rasp); animation: bat 1.3s ease-in-out infinite; filter: drop-shadow(0 12px 20px rgba(214,36,90,.4)); }
+  #s-date h2 { font-size: clamp(2rem, 9vw, 2.8rem); color: var(--nuit); margin: 14px 0 6px; }
+  .zone-boutons { position: relative; height: 150px; width: 100%; max-width: 360px; margin: 20px auto 0; }
+  #oui, #non { position: absolute; top: 40px; transition: transform .35s var(--ease); }
+  #oui { left: calc(50% - 130px); width: 120px; }
+  #non { left: calc(50% + 10px); width: 120px; background: #fff; color: var(--doux); box-shadow: 0 8px 20px -10px rgba(0,0,0,.3); }
+  #non.fuit { position: fixed; transition: left .3s var(--ease), top .3s var(--ease), transform .3s var(--ease); z-index: 20; }
+  .bulle-non { min-height: 1.6em; font: 700 1.5rem Caveat, cursive; color: var(--rasp); margin: 0; }
+  .carte-date { width: 100%; max-width: 400px; padding: 24px 20px; border-radius: 26px; background: #fff; text-align: left; box-shadow: 0 24px 50px -24px rgba(109,7,24,.5); }
+  .carte-date h3 { font-size: 1.7rem; color: var(--nuit); text-align: center; margin-bottom: 18px; }
+  .carte-date label { display: block; font-weight: 700; margin: 14px 0 6px; }
+  .carte-date input[type=date] { width: 100%; min-height: 54px; padding: 0 14px; border-radius: 16px; border: 1.5px solid #f1c5cf; background: var(--creme); font: 500 17px "DM Sans", sans-serif; color: var(--encre); }
+  .heures, .repas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .heures button { min-height: 48px; border-radius: 14px; background: var(--creme); box-shadow: inset 0 0 0 1.5px #f1c5cf; font-weight: 700; transition: background .2s, color .2s; }
+  .heures button[aria-pressed=true], .repas button[aria-pressed=true] { background: var(--rasp); color: #fff; box-shadow: 0 8px 18px -8px rgba(214,36,90,.8); }
+  .repas button { min-height: 100px; border-radius: 20px; background: #fff; box-shadow: inset 0 0 0 1.5px #f1c5cf, 0 8px 18px -14px rgba(109,7,24,.5); display: grid; place-items: center; align-content: center; gap: 4px; padding: 8px; font-weight: 600; font-size: .95rem;
+    transition: transform .25s var(--ease), background .2s, color .2s; }
+  .repas button span { font-size: 2.1rem; line-height: 1; }
+  .repas button:active { transform: scale(.95); }
+  .erreur { color: var(--rasp); min-height: 1.4em; margin: 10px 0 0; font-weight: 600; }
+  /* Le billet */
+  .billet { position: relative; width: 100%; max-width: 380px; border-radius: 22px; background: #fff; text-align: left; box-shadow: 0 30px 60px -28px rgba(109,7,24,.6);
+    -webkit-mask: radial-gradient(circle 16px at 0 64%, transparent 98%, #000) , radial-gradient(circle 16px at 100% 64%, transparent 98%, #000); -webkit-mask-composite: source-in;
+    mask: radial-gradient(circle 16px at 0 64%, transparent 98%, #000) intersect, radial-gradient(circle 16px at 100% 64%, transparent 98%, #000); }
+  .billet .haut { padding: 22px 22px 18px; background: var(--rouge-fond); color: #fff; border-radius: 22px 22px 0 0; }
+  .billet .haut small { letter-spacing: .2em; font-size: .72rem; opacity: .85; }
+  .billet .haut h3 { font-size: 2rem; margin-top: 6px; }
+  .billet .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; padding: 20px 22px; }
+  .billet .infos small { display: block; letter-spacing: .14em; font-size: .7rem; color: var(--doux); }
+  .billet .infos b { font: 800 1.15rem Fraunces, serif; color: var(--nuit); }
+  .billet .bas { border-top: 2px dashed #f1c5cf; margin: 0 18px; padding: 16px 4px 20px; font: 700 1.4rem Caveat, cursive; color: var(--rasp); text-align: center; }
+  .envoyer { display: grid; gap: 10px; width: 100%; max-width: 380px; margin-top: 18px; }
+  .envoyer .btn { width: 100%; }
+  .note-recue { min-height: 1.4em; color: var(--doux); font-size: .95rem; margin: 6px 0 0; }
+
+  /* ================= Retour (elle rouvre le lien) ================= */
+  #s-retour { background: radial-gradient(100% 70% at 50% 25%, #fff 0%, var(--creme) 60%, #ffe3ea 100%); }
+  #s-retour h1 { font-size: clamp(2rem, 9vw, 2.7rem); color: var(--nuit); margin: 14px 0 6px; }
+  .rebours { margin: 18px 0; padding: 20px; border-radius: 24px; background: var(--rouge-fond); color: #fff; min-width: min(100%, 340px); }
+  .rebours b { display: block; font: 800 clamp(2.4rem, 12vw, 3.2rem)/1 Fraunces, serif; }
+  .chemins { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; max-width: 380px; }
+  .chemins button { min-height: 44px; padding: 0 16px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px #f1c5cf; font-weight: 600; color: var(--nuit); }
+
+  /* Chargement */
+  #s-charge { background: var(--creme); }
+  .charge-coeur { width: 56px; height: 56px; color: var(--rasp); animation: bat 1.2s ease-in-out infinite; }
+
+  /* Étincelles sous le doigt, confettis */
+  .etincelle { position: fixed; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; z-index: 90; }
+  #confettis { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 85; }
+
+  @media (min-width: 900px) {
+    .histoire { padding-left: 80px; }
+    .fil { left: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    .jetaime text, .signature text { fill-opacity: 1; stroke-width: 0; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="coeur" viewBox="0 0 32 32"><path d="M16 28.5S3.5 20.6 3.5 11.6A6.3 6.3 0 0 1 16 8.4a6.3 6.3 0 0 1 12.5 3.2c0 9-12.5 16.9-12.5 16.9Z" fill="currentColor"/></symbol>
+</svg>
+
+<!-- Chargement -->
+<section class="ecran centre on" id="s-charge" aria-label="Chargement"><svg class="charge-coeur" aria-hidden="true"><use href="#coeur"/></svg></section>
+
+<!-- 1. Code secret -->
+<section class="ecran centre" id="s-code" aria-labelledby="t-code">
+  <div class="petales" id="petales-code" aria-hidden="true"></div>
+  <div class="boite">
+    <svg class="coeur-bat" id="coeur-code" aria-hidden="true"><use href="#coeur"/></svg>
+    <h1 id="t-code">Notre code secret</h1>
+    <p class="sous">Tape la date qui a tout changé</p>
+    <div class="points" id="points" role="status" aria-live="polite"></div>
+    <p class="taquin main" id="taquin" aria-live="polite"></p>
+    <div class="clavier" id="clavier"></div>
+  </div>
+</section>
+
+<canvas id="fleurs" aria-hidden="true"></canvas>
+
+<!-- 2. Révélation -->
+<section class="ecran" id="s-revel" aria-label="Surprise">
+  <div class="bokeh" id="bokeh" aria-hidden="true"></div>
+  <div id="polas"></div>
+  <div class="jetaime" id="jetaime" role="img"></div>
+  <p class="astuce" id="astuce">Fais glisser les photos · touche deux fois pour les retourner</p>
+  <button class="btn clair suite" id="vers-histoire">Notre histoire <svg width="18" height="18" aria-hidden="true"><use href="#coeur"/></svg></button>
+</section>
+
+<!-- 3. Notre histoire -->
+<section class="ecran defile" id="s-histoire" aria-labelledby="t-histoire">
+  <div class="histoire" id="histoire">
+    <svg class="fil" id="fil" aria-hidden="true"><path id="fil-trait"/></svg>
+    <h2 class="titre-scene" id="t-histoire">Notre histoire</h2>
+    <span class="main">une page à la fois…</span>
+    <div id="moments"></div>
+    <div class="compteur" id="compteur" hidden>
+      <span class="main">Ensemble depuis</span>
+      <div class="chiffres" id="chiffres"></div>
+      <span class="main" style="font-size:1.4rem">et ce n'est que le début</span>
+    </div>
+    <div class="fin-scene"><button class="btn" id="vers-quiz">Un petit quiz ? →</button></div>
+  </div>
+</section>
+
+<!-- 4. Quiz -->
+<section class="ecran centre defile" id="s-quiz" aria-label="Quiz"><div class="quiz" id="quiz"></div></section>
+
+<!-- 5. Lettre -->
+<section class="ecran" id="s-lettre" aria-label="Ta lettre">
+  <div class="petales" id="petales-lettre" aria-hidden="true"></div>
+  <div class="enveloppe-zone" id="env-zone">
+    <div class="enveloppe" id="enveloppe">
+      <div class="dos-env"></div><div class="feuille"></div><div class="poche"></div><div class="rabat"></div>
+      <button class="cachet" id="cachet" aria-label="Ouvrir la lettre"><span id="initiale">♥</span></button>
+    </div>
+    <p class="indication" id="indication">Touche le cachet</p>
+  </div>
+  <div class="lecture" id="lecture" hidden>
+    <div class="verre">
+      <p class="texte-lettre" id="texte-lettre" aria-live="off"></p>
+      <svg class="signature" id="signature" viewBox="0 0 260 80" aria-hidden="true"><text x="250" y="58" text-anchor="end"></text></svg>
+    </div>
+    <div class="actions-lettre">
+      <button class="btn verre" id="tout-afficher">Tout afficher</button>
+      <button class="btn clair" id="vers-date" hidden>Une dernière chose… →</button>
+    </div>
+  </div>
+</section>
+
+<!-- 6. On se fait un date ? -->
+<section class="ecran" id="s-date" aria-label="Invitation"><div class="scene" id="scene-date"></div></section>
+
+<!-- Elle revient plus tard -->
+<section class="ecran centre" id="s-retour" aria-labelledby="t-retour">
+  <div>
+    <svg class="gros-coeur" aria-hidden="true"><use href="#coeur"/></svg>
+    <h1 id="t-retour">Re-coucou</h1>
+    <div id="retour-date"></div>
+    <button class="btn" id="revivre">Revivre la surprise</button>
+    <div class="chemins" id="chemins"></div>
+  </div>
+</section>
+
+<div class="barre" id="barre" hidden><nav class="progres" id="progres" aria-label="Étapes"></nav></div>
+<button class="musique" id="musique" hidden aria-label="Couper la musique"></button>
+<div id="vague" aria-hidden="true"></div>
+<canvas id="confettis" aria-hidden="true"></canvas>
+
+<script src="charlize.js"></script>
+</body>
+</html>

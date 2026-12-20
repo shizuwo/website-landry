@@ -719,6 +719,25 @@
       </form>
     </section>
 
+    <section data-onglet="reglages" data-nom="Site-surprise" id="s-charlize">
+      <h2>Site-surprise</h2>
+      <p class="aide">La page <a href="/charlize" target="_blank" rel="noopener">landrypf.com/charlize</a>. Tout se règle ici : le code, les textes, le quiz, les photos et ton numéro. Rien de tout ça n'est dans le code du site : sans le bon code, personne ne peut le lire, même en fouillant la page.</p>
+      <details class="options"><summary>Comment remplir</summary>
+        <ul class="aide" style="margin:8px 0 0;padding-left:1.1rem">
+          <li><b>code</b> : votre date au format jjmm (ex. <code>1406</code> pour le 14 juin). 5 erreurs → bloqué 15 min.</li>
+          <li><b>photos</b> (polaroïds, frise) et <b>musique</b> : envoie-les dans Fichiers (elles sont compressées toutes seules), puis colle leur lien <code>landrypf.com/f/…</code> entre les guillemets. Elles ne s'ouvriront qu'avec le bon code.</li>
+          <li><b>quiz</b> : la <b>première</b> réponse de chaque liste est la bonne (l'ordre est mélangé à l'écran). <b>rate</b> = la phrase taquine si elle se trompe.</li>
+          <li><b>rencontre</b> : <code>2024-06-14T20:30</code> (pour le compteur en direct).</li>
+          <li><b>numero</b> : avec l'indicatif, ex. <code>+68987123456</code>.</li>
+          <li>Les retours à la ligne de la lettre s'écrivent <code>\n</code>.</li>
+        </ul>
+      </details>
+      <textarea id="charlize-config" rows="18" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:.82rem;line-height:1.45;margin-top:10px"></textarea>
+      <div class="ligne"><button type="button" id="btn-charlize">Enregistrer</button><a class="bouton-lien" href="/charlize" target="_blank" rel="noopener">Voir la page</a></div>
+      <p class="erreur" id="err-charlize" role="alert"></p>
+      <div id="charlize-reponse"></div>
+    </section>
+
     <section data-onglet="reglages" data-nom="Menu" id="s-menu">
       <h2>Menu du site</h2>
       <p class="aide">Glisse avec ⠿ pour changer l'ordre, et coupe l'interrupteur pour cacher une page du menu déroulant. Une page cachée reste accessible par son adresse.</p>
@@ -2124,6 +2143,25 @@
   /* =====================================================================
      Menu du site : ordre et pages affichées
      ===================================================================== */
+  // ----- Site-surprise /charlize -----
+  let charlizeAffiche = '';
+  const afficherCharlize = () => {
+    const t = $('#charlize-config'), texte = JSON.stringify(D.charlize || {}, null, 2);
+    // On ne remplace pas ce que tu es en train d'écrire
+    if (document.activeElement !== t && (t.value === '' || t.value === charlizeAffiche)) t.value = texte;
+    charlizeAffiche = texte;
+    const r = D.charlize_reponse;
+    $('#charlize-reponse').innerHTML = r && r.jour ? `<div class="boite" style="margin-top:12px"><strong>💌 Elle a dit oui !</strong>
+      <p style="margin:6px 0">${new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${echappe(r.heure || '')} · ${echappe(r.repas || '')}</p>
+      <button type="button" class="petit gris" id="charlize-effacer">Effacer sa réponse (pour qu'elle puisse rejouer le date)</button></div>` : '';
+  };
+  $('#btn-charlize').addEventListener('click', async () => {
+    const d = await action({ action: 'charlize', config: $('#charlize-config').value }, $('#err-charlize'));
+    if (d) { $('#charlize-config').value = ''; afficherCharlize(); toast('Site-surprise enregistré 💗'); }
+  });
+  $('#charlize-reponse').addEventListener('click', async (e) => {
+    if (e.target.id === 'charlize-effacer' && confirm('Effacer sa réponse ? Elle pourra refaire le choix du jour et du repas.')) { if (await action({ action: 'charlize_reponse_effacer' })) toast('Réponse effacée'); }
+  });
   const NOMS_MENU = { accueil: 'Accueil', galerie: 'Galerie', plongee: 'Plongée', jeu: 'Jeu Honu', album: 'Album privé', liens: 'Mes liens' };
   const AIDE_MENU = { jeu: 'Aussi accessible depuis la page Plongée', album: 'Protégé par mot de passe' };
   // Tant que le site en ligne n'a pas la mise à jour, il n'envoie pas de menu : on part de l'ordre par défaut
@@ -2163,7 +2201,7 @@
     if (!$('#s-musique').contains(document.activeElement)) playlist = D.playlist.map(p => ({ ...p }));
     afficherTableau(); afficherVersion(); afficherStats(); afficherLiens(); afficherStatuts(); afficherPlaylist(); afficherBlocs();
     afficherEmplacements(); afficherTextes(); afficherFichiers(); afficherMessages(); afficherCourts(); afficherTheme(); afficherTransferts(); afficherNotes(); afficherDemandes(); afficherCorbeille();
-    afficherPlongees(); afficherScores(); afficherMenu();
+    afficherPlongees(); afficherScores(); afficherMenu(); afficherCharlize();
     fdispo.querySelector(`[value="${D.disposition || 'infos'}"]`).checked = true;
     $(`#form-palette [value="${D.palette || 'auto'}"]`).checked = true;
     majPastilles();

@@ -11,7 +11,7 @@ const echappe = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;',
 
 // Codes de liens courts interdits (déjà utilisés par le site)
 const RESERVES = new Set(['404', 'cadre', 'qr', 'effets', 'envoi', 'admin-sw', 'convertir', 'convertir-worker', 't', 'n', 'd', 'bio', 'liens', 'admin', 'api', 'go', 'l', 'f', 'galerie', 'index', 'menu', 'icones', 'favicon', 'partage', 'site', 'apple-touch-icon',
-  'icone-192', 'icone-512', 'monde', 'robots', 'sitemap', 'commun', 'album', 'mentions', 'plongee', 'jeu', 'especes']);
+  'icone-192', 'icone-512', 'monde', 'robots', 'sitemap', 'commun', 'album', 'mentions', 'plongee', 'jeu', 'especes', 'charlize']);
 const ICONES = new Set(['instagram', 'tiktok', 'youtube', 'facebook', 'snapchat', 'spotify', 'x', 'whatsapp', 'email', 'boutique', 'monde', 'lien']);
 const EMPLACEMENTS = new Set(['p1', 'p2', 'p3', 'c1', 'c2', 'c3', 'c4', 'c5']);
 // Le numéro de version de l'admin vient tout seul de GitHub (dernière PR fusionnée) ; celui-ci ne sert que si GitHub ne répond pas
@@ -411,6 +411,122 @@ async function albumListe(request, env) {
   return json({ photos: results.map(f => ({ ...f, url: urlFichier(f) })) }, { headers: { 'cache-control': 'private, no-store' } });
 }
 
+/* ================= Charlize : le site-surprise de landrypf.com/charlize ================= */
+// La page (public/charlize.html) ne contient aucune info perso : tout arrive d'ici, seulement après le bon code.
+// La config (code, textes, photos, numéro) est rangée dans la base, réglée depuis l'admin, jamais dans le dépôt GitHub (public).
+const CHARLIZE_EXEMPLE = {
+  code: '1406',
+  indice: 'Le jour et le mois où tout a commencé',
+  surnom: 'mon cœur',
+  prenom: 'Charlize',
+  moi: 'Landry',
+  rencontre: '2024-06-14T20:30',
+  jeTaime: "Je t'aime tellement",
+  polaroids: [
+    { photo: '', legende: 'Notre premier rendez-vous' }, { photo: '', legende: 'Ce coucher de soleil' }, { photo: '', legende: 'Toi, au réveil' },
+    { photo: '', legende: 'Le fou rire' }, { photo: '', legende: 'Notre plage' }, { photo: '', legende: 'Nous deux' }
+  ],
+  frise: [
+    { date: '14 juin 2024', titre: 'Le premier rendez-vous', texte: 'Tu es arrivée en retard. Ça valait le coup.', photo: '' },
+    { date: 'Août 2024', titre: 'Le premier « je t\'aime »', texte: 'Sur la plage, au coucher du soleil.', photo: '' },
+    { date: 'Décembre 2024', titre: 'Notre premier Noël', texte: 'Tu avais offert des pulls moches à tout le monde.', photo: '' },
+    { date: 'Aujourd\'hui', titre: 'La suite…', texte: 'À écrire ensemble.', photo: '' }
+  ],
+  quiz: [
+    { question: 'Où était notre premier rendez-vous ?', reponses: ['Au café du port', 'Au cinéma', 'Chez des amis'], rate: 'Hmm… tu étais si stressée que ça ? 😏' },
+    { question: 'Qu\'est-ce que j\'ai renversé ce soir-là ?', reponses: ['Mon café', 'Ton jus', 'Le sucrier'], rate: 'Raté ! Tu as gentiment fait semblant de ne rien voir.' },
+    { question: 'Mon surnom pour toi ?', reponses: ['Mon cœur', 'Ma puce', 'Bébé'], rate: 'Je vais faire comme si je n\'avais rien vu 😤' }
+  ],
+  messageCache: 'Tu connais notre histoire par cœur. Prochaine étape : un dîner rien que nous deux.',
+  lettre: "Mon cœur,\n\nJe t'écris parce que les mots se coincent parfois quand je te regarde.\n\nTu es mon calme, ma joie de tous les jours, et la plus belle partie de ma vie.\n\nMerci d'être toi.",
+  signature: 'Landry',
+  date: {
+    heures: ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30'],
+    repas: [{ icone: '🍕', nom: 'Pizza' }, { icone: '🍣', nom: 'Sushis' }, { icone: '🍔', nom: 'Burger' }, { icone: '🌮', nom: 'Tacos' }, { icone: '🍜', nom: 'Ramen' }, { icone: '🐟', nom: 'Poisson cru' }],
+    numero: '',
+    whatsapp: true
+  },
+  musique: ''
+};
+const idFichier = (v) => { const m = String(v || '').match(/(?:\/f\/)?([a-z0-9]{8})(?:[/?#]|$)/); return m ? m[1] : ''; };
+const texteCourt = (v, n) => String(v ?? '').replace(/\r\n/g, '\n').slice(0, n);
+// Nettoie la config envoyée depuis l'admin : on garde la forme de l'exemple, on coupe ce qui est trop long
+function normaliserCharlize(c) {
+  if (!c || typeof c !== 'object') throw new Error('La config doit être un objet { … }.');
+  const code = String(c.code || '').trim();
+  if (!/^\d{4,8}$/.test(code)) throw new Error('Le code doit faire 4 à 8 chiffres (ex. 1406 pour le 14 juin).');
+  const liste = (v, max) => (Array.isArray(v) ? v : []).slice(0, max);
+  const d = c.date || {};
+  const quiz = liste(c.quiz, 8).map(q => ({ question: texteCourt(q.question, 160), reponses: liste(q.reponses, 4).map(r => texteCourt(r, 80)).filter(Boolean), rate: texteCourt(q.rate, 160) }))
+    .filter(q => q.question && q.reponses.length >= 2);
+  return {
+    code, indice: texteCourt(c.indice, 120), surnom: texteCourt(c.surnom, 40), prenom: texteCourt(c.prenom, 40), moi: texteCourt(c.moi, 40),
+    rencontre: /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(String(c.rencontre || '')) ? String(c.rencontre) : '',
+    jeTaime: texteCourt(c.jeTaime || "Je t'aime tellement", 60),
+    polaroids: liste(c.polaroids, 12).map(p => ({ photo: idFichier(p.photo), legende: texteCourt(p.legende, 80) })),
+    frise: liste(c.frise, 12).map(f => ({ date: texteCourt(f.date, 40), titre: texteCourt(f.titre, 80), texte: texteCourt(f.texte, 300), photo: idFichier(f.photo) })),
+    quiz, messageCache: texteCourt(c.messageCache, 400), lettre: texteCourt(c.lettre, 6000), signature: texteCourt(c.signature, 40),
+    date: {
+      heures: liste(d.heures, 12).map(h => String(h)).filter(h => /^\d{1,2}:\d{2}$/.test(h)),
+      repas: liste(d.repas, 9).map(r => ({ icone: texteCourt(r.icone, 8), nom: texteCourt(r.nom, 30) })).filter(r => r.nom),
+      numero: String(d.numero || '').replace(/[^\d+]/g, '').slice(0, 20), whatsapp: d.whatsapp !== false
+    },
+    musique: idFichier(c.musique)
+  };
+}
+const configCharlize = async (env) => lireJSON(await reglage(env, 'charlize'), null) || CHARLIZE_EXEMPLE;
+// Les photos et la musique du site ne s'ouvrent qu'avec le cookie du bon code
+const fichiersCharlize = (c) => new Set([...c.polaroids.map(p => idFichier(p.photo)), ...c.frise.map(f => idFichier(f.photo)), idFichier(c.musique)].filter(Boolean));
+async function charlizeOuvert(request, env, c) {
+  const [fin, sig] = decodeURIComponent(lireCookie(request, 'charlize')).split('.');
+  if (!fin || !sig || +fin < Date.now()) return false;
+  return sig === await signer(env, 'charlize:' + fin + ':' + (c || await configCharlize(env)).code);
+}
+async function charlizeCode(request, env, ctx) {
+  let b; try { b = await request.json(); } catch { return erreur('format'); }
+  const c = await configCharlize(env), fp = await empreinte(request, env), now = Date.now();
+  const [kb, kn] = ['cb:' + fp, 'cn:' + fp];
+  const lignes = Object.fromEntries((await env.DB.prepare('SELECT cle, dernier FROM limites WHERE cle IN (?, ?)').bind(kb, kn).all()).results.map(r => [r.cle, r.dernier]));
+  if (lignes[kb] > now) return json({ ok: false, bloque: Math.ceil((lignes[kb] - now) / 60e3) }, { status: 429 });
+  if (String(b.code || '') === c.code) {
+    await env.DB.prepare('DELETE FROM limites WHERE cle IN (?, ?)').bind(kb, kn).run();
+    const fin = now + 60 * 864e5;
+    notifier(env, ctx, '🌹 Le site-surprise est ouvert', `${c.prenom || 'Elle'} vient de taper le bon code.`);
+    return json({ ok: true }, { headers: { 'set-cookie': `charlize=${fin}.${await signer(env, 'charlize:' + fin + ':' + c.code)}; Path=/; Max-Age=${60 * 86400}; HttpOnly; Secure; SameSite=Lax` } });
+  }
+  const essais = (lignes[kn] || 0) + 1;
+  const ecrire = (k, v) => env.DB.prepare('INSERT INTO limites (cle, dernier) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET dernier = excluded.dernier').bind(k, v);
+  if (essais >= 5) { await env.DB.batch([ecrire(kb, now + 15 * 60e3), env.DB.prepare('DELETE FROM limites WHERE cle = ?').bind(kn)]); return json({ ok: false, bloque: 15 }, { status: 429 }); }
+  await ecrire(kn, essais).run();
+  return json({ ok: false, essais, indice: essais >= 3 ? c.indice : '' }, { status: 401 });
+}
+async function charlizeContenu(request, env) {
+  const c = await configCharlize(env);
+  // Fermé : on ne dit que le nombre de chiffres du code (pour dessiner les points du clavier)
+  if (!(await charlizeOuvert(request, env, c))) return json({ erreur: 'verrouillé', longueur: String(c.code).length }, { status: 401, headers: { 'cache-control': 'no-store' } });
+  const { code, indice, ...reste } = c;
+  const photo = (id) => id ? `/f/${id}?raw` : '';
+  return json({
+    ...reste,
+    polaroids: c.polaroids.map(p => ({ ...p, photo: photo(p.photo) })),
+    frise: c.frise.map(f => ({ ...f, photo: photo(f.photo) })),
+    musique: photo(c.musique),
+    reponse: lireJSON(await reglage(env, 'charlize_reponse'), null)
+  }, { headers: { 'cache-control': 'private, no-store' } });
+}
+async function charlizeReponse(request, env, ctx) {
+  const c = await configCharlize(env);
+  if (!(await charlizeOuvert(request, env, c))) return erreur('verrouillé', 401);
+  let b; try { b = await request.json(); } catch { return erreur('format'); }
+  if (await tropTot(env, 'cr:' + await empreinte(request, env), 3000)) return erreur('Doucement…', 429);
+  const r = { jour: /^\d{4}-\d{2}-\d{2}$/.test(b.jour) ? b.jour : '', heure: /^\d{1,2}:\d{2}$/.test(b.heure) ? b.heure : '', repas: texteCourt(b.repas, 30), quand: Date.now() };
+  if (!r.jour) return erreur('Jour manquant.');
+  await ecrireReglage(env, 'charlize_reponse', JSON.stringify(r));
+  const jour = new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  notifier(env, ctx, `💌 ${c.prenom || 'Elle'} a dit OUI !`, `C'est un date : ${jour} à ${r.heure.replace(':', ' h ')}, ${r.repas || 'repas surprise'}.`);
+  return json({ ok: true });
+}
+
 /* ================= Fichiers ================= */
 
 function pageSimple(titre, contenu, status = 200) {
@@ -431,6 +547,11 @@ async function servirFichier(request, env, ctx, id) {
   if (!f) return pageSimple('Introuvable', '<p>Ce fichier n\'existe pas ou a été supprimé.</p><a class="btn" href="/">Aller sur le site</a>', 404);
   if (f.expire && f.expire <= Date.now()) return pageSimple('Lien expiré', '<p>Ce lien n\'est plus valable. Demande-moi un nouveau lien !</p><a class="btn" href="/bio">Mes liens</a>', 410);
 
+  // Photo ou musique du site-surprise : seulement après le bon code
+  const ch = await configCharlize(env);
+  if (fichiersCharlize(ch).has(id) && !(await charlizeOuvert(request, env, ch))) {
+    return pageSimple('Introuvable', '<p>Ce fichier n\'existe pas ou a été supprimé.</p><a class="btn" href="/">Aller sur le site</a>', 404);
+  }
   if (f.album && !(await albumOuvert(request, env))) {
     return pageSimple('Photo privée', '<p>Cette photo fait partie de mon album privé.</p><a class="btn" href="/album">Ouvrir l\'album</a>', 403);
   }
@@ -464,7 +585,7 @@ async function servirFichier(request, env, ctx, id) {
   h.set('accept-ranges', protege ? 'none' : 'bytes');
   h.set('content-disposition', `${params.has('dl') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(f.nom)}`);
   h.set('x-content-type-options', 'nosniff');
-  h.set('cache-control', protege || f.expire || f.album ? 'private, no-store' : 'public, max-age=3600');
+  h.set('cache-control', protege || f.expire || f.album || fichiersCharlize(ch).has(id) ? 'private, no-store' : 'public, max-age=3600');
   // Même adresse, deux réponses (page d'aperçu ou fichier) : le cache du navigateur doit les distinguer
   if (!params.has('raw') && !params.has('dl')) h.set('vary', 'Sec-Fetch-Dest, Accept');
   if (f.type === 'text/html' || f.type === 'image/svg+xml') h.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
@@ -1052,6 +1173,7 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /album
+Disallow: /charlize
 Disallow: /f/
 
 Sitemap: https://landrypf.com/sitemap.xml
@@ -1130,6 +1252,7 @@ async function adminLire(env) {
     album_ouvert: !!r.album_mdp,
     accueil_textes: lireJSON(r.accueil_textes, {}),
     menu: lireMenu(r.menu),
+    charlize: lireJSON(r.charlize, null) || CHARLIZE_EXEMPLE, charlize_reponse: lireJSON(r.charlize_reponse, null),
     site: {
       livre_actif: actif(r.livre_actif), contact_actif: actif(r.contact_actif),
       banniere_active: actif(r.banniere_active, false), banniere_texte: r.banniere_texte || '', banniere_lien: r.banniere_lien || '',
@@ -1568,6 +1691,18 @@ async function adminEcrire(request, env) {
       break;
     }
 
+    // --- Site-surprise /charlize ---
+    case 'charlize': {
+      let conf;
+      try { conf = normaliserCharlize(typeof c.config === 'string' ? JSON.parse(c.config) : c.config); }
+      catch (e) { return erreur(e instanceof SyntaxError ? "La config n'est pas valide : vérifie les virgules et les guillemets." : e.message); }
+      await ecrireReglage(env, 'charlize', JSON.stringify(conf));
+      return json({ ok: true, config: conf });
+    }
+    case 'charlize_reponse_effacer':
+      await env.DB.prepare("DELETE FROM reglages WHERE cle = 'charlize_reponse'").run();
+      break;
+
     // --- Carnet de plongée ---
     case 'plongee_ajouter':
     case 'plongee_modifier': {
@@ -1772,6 +1907,9 @@ export default {
         if (pathname === '/api/livredor' && m === 'POST') return await livreEcrire(request, env, ctx);
         if (pathname === '/api/contact' && m === 'POST') return await contact(request, env, ctx);
         if (pathname === '/api/livredor/reagir' && m === 'POST') return await reagir(request, env);
+        if (pathname === '/api/charlize' && m === 'GET') return await charlizeContenu(request, env);
+        if (pathname === '/api/charlize/code' && m === 'POST') return await charlizeCode(request, env, ctx);
+        if (pathname === '/api/charlize/reponse' && m === 'POST') return await charlizeReponse(request, env, ctx);
         if (pathname === '/api/album' && m === 'GET') return await albumListe(request, env);
         if (pathname === '/api/album' && m === 'POST') return await albumConnexion(request, env);
         if (pathname === '/api/album/sortie' && m === 'POST') return json({ ok: true }, { headers: { 'set-cookie': cookieAlbum('', 0) } });
