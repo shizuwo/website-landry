@@ -199,12 +199,12 @@ const ecrireReglage = (env, cle, valeur) => env.DB.prepare(
 ).bind(cle, valeur).run();
 
 // Notification sur le téléphone via ntfy (si NTFY_TOPIC est configuré)
-function notifier(env, ctx, titre, message) {
+function notifier(env, ctx, titre, message, clic = 'https://landrypf.com/admin') {
   if (!env.NTFY_TOPIC) return;
   ctx.waitUntil(fetch('https://ntfy.sh/', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ topic: env.NTFY_TOPIC, title: titre, message: message.slice(0, 400), tags: ['hibiscus'], click: 'https://landrypf.com/admin' })
+    body: JSON.stringify({ topic: env.NTFY_TOPIC, title: titre, message: message.slice(0, 400), tags: ['hibiscus'], click: clic || 'https://landrypf.com/admin' })
   }).catch(() => {}));
 }
 
@@ -443,6 +443,9 @@ const CHARLIZE_EXEMPLE = {
   date: {
     heures: ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30'],
     repas: [{ icone: '🍕', nom: 'Pizza' }, { icone: '🍣', nom: 'Sushis' }, { icone: '🍔', nom: 'Burger' }, { icone: '🌮', nom: 'Tacos' }, { icone: '🍜', nom: 'Ramen' }, { icone: '🐟', nom: 'Poisson cru' }],
+    activites: [{ icone: '🌅', nom: 'Coucher de soleil à la plage' }, { icone: '🛶', nom: 'Kayak sur le lagon' }, { icone: '🤿', nom: 'Snorkeling' },
+      { icone: '🥾', nom: 'Rando jusqu\'à une cascade' }, { icone: '🧺', nom: 'Pique-nique avec vue' }, { icone: '✨', nom: 'Soirée sous les étoiles' },
+      { icone: '🎬', nom: 'Ciné' }, { icone: '💆', nom: 'Massage en duo' }, { icone: '🎁', nom: 'Surprise' }],
     numero: '',
     whatsapp: true
   },
@@ -469,12 +472,19 @@ function normaliserCharlize(c) {
     date: {
       heures: liste(d.heures, 12).map(h => String(h)).filter(h => /^\d{1,2}:\d{2}$/.test(h)),
       repas: liste(d.repas, 9).map(r => ({ icone: texteCourt(r.icone, 8), nom: texteCourt(r.nom, 30) })).filter(r => r.nom),
+      activites: liste(d.activites, 12).map(r => ({ icone: texteCourt(r.icone, 8), nom: texteCourt(r.nom, 40) })).filter(r => r.nom),
       numero: String(d.numero || '').replace(/[^\d+]/g, '').slice(0, 20), whatsapp: d.whatsapp !== false
     },
     musique: idFichier(c.musique)
   };
 }
-const configCharlize = async (env) => lireJSON(await reglage(env, 'charlize'), null) || CHARLIZE_EXEMPLE;
+// Une config enregistrée avant l'arrivée des activités reçoit les idées par défaut
+const lireCharlize = (texte) => {
+  const c = lireJSON(texte, null) || CHARLIZE_EXEMPLE;
+  if (c.date && !Array.isArray(c.date.activites)) c.date = { ...c.date, activites: CHARLIZE_EXEMPLE.date.activites };
+  return c;
+};
+const configCharlize = async (env) => lireCharlize(await reglage(env, 'charlize'));
 // Les photos et la musique du site ne s'ouvrent qu'avec le cookie du bon code
 const fichiersCharlize = (c) => new Set([...c.polaroids.map(p => idFichier(p.photo)), ...c.frise.map(f => idFichier(f.photo)), idFichier(c.musique)].filter(Boolean));
 async function charlizeOuvert(request, env, c) {
@@ -520,12 +530,46 @@ async function charlizeReponse(request, env, ctx) {
   if (!(await charlizeOuvert(request, env, c))) return erreur('verrouillé', 401);
   let b; try { b = await request.json(); } catch { return erreur('format'); }
   if (await tropTot(env, 'cr:' + await empreinte(request, env), 3000)) return erreur('Doucement…', 429);
-  const r = { jour: /^\d{4}-\d{2}-\d{2}$/.test(b.jour) ? b.jour : '', heure: /^\d{1,2}:\d{2}$/.test(b.heure) ? b.heure : '', repas: texteCourt(b.repas, 30), quand: Date.now() };
+  const r = { jour: /^\d{4}-\d{2}-\d{2}$/.test(b.jour) ? b.jour : '', heure: /^\d{1,2}:\d{2}$/.test(b.heure) ? b.heure : '', activite: texteCourt(b.activite, 40), repas: texteCourt(b.repas, 30), quand: Date.now() };
   if (!r.jour) return erreur('Jour manquant.');
   await ecrireReglage(env, 'charlize_reponse', JSON.stringify(r));
   const jour = new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  notifier(env, ctx, `💌 ${c.prenom || 'Elle'} a dit OUI !`, `C'est un date : ${jour} à ${r.heure.replace(':', ' h ')}, ${r.repas || 'repas surprise'}.`);
+  // Toucher la notification ouvre Google Agenda avec le date déjà rempli
+  notifier(env, ctx, `💌 ${c.prenom || 'Elle'} a dit OUI !`, `C'est un date : ${jour} à ${r.heure.replace(':', ' h ')} · ${quoiDate(r) || 'surprise'}. Touche pour l'ajouter à ton agenda.`,
+    lienGoogleAgenda(r, `Date avec ${c.prenom || 'mon cœur'} 💗`));
   return json({ ok: true });
+}
+
+// ----- Agenda : le date en rendez-vous (Google Agenda ou fichier .ics pour l'iPhone) -----
+// Tahiti = UTC-10 toute l'année (pas d'heure d'été) : on écrit les heures en UTC
+const quoiDate = (r) => [r.activite, r.repas].filter(Boolean).join(' + ');
+function heuresDate(r, dureeH = 3) {
+  const [h, m] = (r.heure || '19:00').split(':').map(Number), [a, mo, j] = r.jour.split('-').map(Number);
+  const debut = Date.UTC(a, mo - 1, j, h + 10, m), fin = debut + dureeH * 36e5;
+  const f = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  return [f(debut), f(fin)];
+}
+function lienGoogleAgenda(r, titre) {
+  if (!r || !r.jour) return '';
+  const [d, f] = heuresDate(r);
+  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: titre, dates: `${d}/${f}`, details: quoiDate(r) ? `Au programme : ${quoiDate(r)} 💗` : 'Notre date 💗', ctz: 'Pacific/Tahiti' });
+}
+async function charlizeAgenda(request, env) {
+  const c = await configCharlize(env);
+  if (!(await charlizeOuvert(request, env, c)) && !(await appareilDeConfiance(request, env))) return erreur('verrouillé', 401);
+  const q = new URL(request.url).searchParams;
+  const r = { jour: q.get('jour') || '', heure: q.get('heure') || '19:00', activite: texteCourt(q.get('activite'), 40), repas: texteCourt(q.get('repas'), 30) };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.jour) || !/^\d{1,2}:\d{2}$/.test(r.heure)) return erreur('Jour ou heure manquant.');
+  const avec = q.get('pour') === 'moi' ? (c.prenom || 'mon cœur') : (c.moi || 'toi');
+  const ics = (s) => String(s).replace(/[\\;,]/g, (x) => '\\' + x).replace(/\n/g, '\\n');
+  const [d, f] = heuresDate(r);
+  const corps = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//landrypf.com//date//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:date-${r.jour}-${r.heure.replace(':', '')}@landrypf.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
+    `DTSTART:${d}`, `DTEND:${f}`, `SUMMARY:${ics(`Date avec ${avec} 💗`)}`, `DESCRIPTION:${ics(quoiDate(r) ? `Au programme : ${quoiDate(r)}` : 'Notre date')}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${ics(`Demain : date avec ${avec} 💗`)}`, 'TRIGGER:-P1D', 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${ics(`Dans 2 h : date avec ${avec} 💗`)}`, 'TRIGGER:-PT2H', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return new Response(corps, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="notre-date.ics"', 'cache-control': 'private, no-store' } });
 }
 
 /* ================= Fichiers ================= */
@@ -1254,7 +1298,7 @@ async function adminLire(env) {
     album_ouvert: !!r.album_mdp,
     accueil_textes: lireJSON(r.accueil_textes, {}),
     menu: lireMenu(r.menu),
-    charlize: lireJSON(r.charlize, null) || CHARLIZE_EXEMPLE, charlize_reponse: lireJSON(r.charlize_reponse, null),
+    charlize: lireCharlize(r.charlize), charlize_reponse: lireJSON(r.charlize_reponse, null),
     site: {
       livre_actif: actif(r.livre_actif), contact_actif: actif(r.contact_actif),
       banniere_active: actif(r.banniere_active, false), banniere_texte: r.banniere_texte || '', banniere_lien: r.banniere_lien || '',
@@ -1912,6 +1956,7 @@ export default {
         if (pathname === '/api/charlize' && m === 'GET') return await charlizeContenu(request, env);
         if (pathname === '/api/charlize/code' && m === 'POST') return await charlizeCode(request, env, ctx);
         if (pathname === '/api/charlize/reponse' && m === 'POST') return await charlizeReponse(request, env, ctx);
+        if (pathname === '/api/charlize/agenda.ics' && m === 'GET') return await charlizeAgenda(request, env);
         if (pathname === '/api/album' && m === 'GET') return await albumListe(request, env);
         if (pathname === '/api/album' && m === 'POST') return await albumConnexion(request, env);
         if (pathname === '/api/album/sortie' && m === 'POST') return json({ ok: true }, { headers: { 'set-cookie': cookieAlbum('', 0) } });

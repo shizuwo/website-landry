@@ -774,7 +774,10 @@
             <label>Heures proposées<input name="heures" placeholder="18:30, 19:00, 19:30"></label>
           </div>
           <label class="case" style="margin-top:10px"><input type="checkbox" name="whatsapp"> Proposer WhatsApp (en plus du SMS)</label>
-          <p class="aide" style="margin:12px 0 6px">Choix du repas</p>
+          <p class="aide" style="margin:12px 0 6px">On fait quoi ? (activités, avant le repas). Vide = pas de cette étape.</p>
+          <div class="cz-liste" id="cz-activites"></div>
+          <button type="button" class="gris petit" data-cz-ajout="activites">+ Ajouter une activité</button>
+          <p class="aide" style="margin:12px 0 6px">On mange quoi ? Si tu proposes des activités, elle peut aussi choisir « pas besoin de manger ».</p>
           <div class="cz-liste" id="cz-repas"></div>
           <button type="button" class="gris petit" data-cz-ajout="repas">+ Ajouter un choix</button>
         </details>
@@ -2208,8 +2211,8 @@
   // pour ne jamais écraser ce que tu es en train d'écrire.
   let charlizeAffiche = '', CZ = null;
   const CZ_VIDE = { polaroids: () => ({ photo: '', legende: '' }), frise: () => ({ date: '', titre: '', texte: '', photo: '' }),
-    quiz: () => ({ question: '', reponses: ['', '', ''], rate: '' }), repas: () => ({ icone: '', nom: '' }) };
-  const CZ_MAX = { polaroids: 12, frise: 12, quiz: 8, repas: 9 };
+    quiz: () => ({ question: '', reponses: ['', '', ''], rate: '' }), repas: () => ({ icone: '', nom: '' }), activites: () => ({ icone: '', nom: '' }) };
+  const CZ_MAX = { polaroids: 12, frise: 12, quiz: 8, repas: 9, activites: 12 };
   const czFichier = (id) => D.fichiers.find(f => f.id === id);
   const czPiece = (id, type, cle) => {
     const f = id && czFichier(id);
@@ -2227,25 +2230,25 @@
       return `<div class="cz-item"><div class="grille"><label>Question ${i + 1}${ch('question', x.question, 'maxlength="160"')}</label>
       <div class="grille deux"><label class="cz-bonne">✓ Bonne réponse${ch('r0', r[0], 'maxlength="80"')}</label><label>Fausse réponse${ch('r1', r[1], 'maxlength="80"')}</label><label>Fausse réponse${ch('r2', r[2], 'maxlength="80"')}</label><label>Fausse (facultative)${ch('r3', r[3], 'maxlength="80"')}</label></div>
       <label>Si elle se trompe${ch('rate', x.rate, 'maxlength="160" placeholder="Hmm… tu as oublié ? 😏"')}</label></div>${ordre}</div>`; }
-    return `<div class="cz-item cz-repas"><label>Icône${ch('icone', x.icone, 'maxlength="8" style="text-align:center;font-size:1.3rem"')}</label><label>Plat${ch('nom', x.nom, 'maxlength="30"')}</label>${ordre}</div>`;
+    return `<div class="cz-item cz-repas"><label>Icône${ch('icone', x.icone, 'maxlength="8" style="text-align:center;font-size:1.3rem"')}</label><label>${liste === 'activites' ? 'Activité' : 'Plat'}${ch('nom', x.nom, 'maxlength="30"')}</label>${ordre}</div>`;
   };
   const czDessiner = (liste) => {
-    $('#cz-' + liste).innerHTML = (liste === 'repas' ? CZ.date.repas : CZ[liste]).map((x, i) => czLigne(liste, x, i)).join('') || '<p class="vide" style="margin:0 0 8px">Rien pour l\'instant.</p>';
-    const b = $(`[data-cz-ajout="${liste}"]`); b.hidden = (liste === 'repas' ? CZ.date.repas : CZ[liste]).length >= CZ_MAX[liste];
+    $('#cz-' + liste).innerHTML = czListe(liste).map((x, i) => czLigne(liste, x, i)).join('') || '<p class="vide" style="margin:0 0 8px">Rien pour l\'instant.</p>';
+    const b = $(`[data-cz-ajout="${liste}"]`); b.hidden = czListe(liste).length >= CZ_MAX[liste];
   };
   const czRemplir = () => {
     CZ = JSON.parse(JSON.stringify(D.charlize || {}));
-    CZ.polaroids ||= []; CZ.frise ||= []; CZ.quiz ||= []; CZ.date ||= {}; CZ.date.repas ||= []; CZ.date.heures ||= [];
+    CZ.polaroids ||= []; CZ.frise ||= []; CZ.quiz ||= []; CZ.date ||= {}; CZ.date.repas ||= []; CZ.date.activites ||= []; CZ.date.heures ||= [];
     const f = $('#form-charlize');
     for (const k of ['code', 'indice', 'prenom', 'surnom', 'moi', 'jeTaime', 'messageCache', 'lettre', 'signature']) f.elements[k].value = CZ[k] || '';
     f.elements.rencontre.value = (CZ.rencontre || '').length === 10 ? CZ.rencontre + 'T00:00' : (CZ.rencontre || '');
     f.elements.numero.value = CZ.date.numero || '';
     f.elements.heures.value = CZ.date.heures.join(', ');
     f.elements.whatsapp.checked = CZ.date.whatsapp !== false;
-    ['polaroids', 'frise', 'quiz', 'repas'].forEach(czDessiner);
+    ['polaroids', 'frise', 'quiz', 'activites', 'repas'].forEach(czDessiner);
     $('#cz-musique').innerHTML = czPiece(CZ.musique, 'audio', 'musique');
   };
-  const czListe = (nom) => nom === 'repas' ? CZ.date.repas : CZ[nom];
+  const czListe = (nom) => nom === 'repas' || nom === 'activites' ? CZ.date[nom] : CZ[nom];
   // Ce qui est tapé dans les listes est recopié au fil de l'eau
   $('#form-charlize').addEventListener('input', (e) => {
     const k = e.target.dataset.cz; if (!k) return;
@@ -2287,7 +2290,7 @@
       jeTaime: v('jeTaime'), messageCache: v('messageCache'), lettre: f.elements.lettre.value.trim(), signature: v('signature'),
       quiz: CZ.quiz.map(q => ({ ...q, reponses: (q.reponses || []).map(r => (r || '').trim()).filter(Boolean) })),
       date: { ...CZ.date, numero: v('numero'), whatsapp: f.elements.whatsapp.checked, heures: v('heures').split(/[,;\s]+/).map(h => h.replace(/h/i, ':').replace(/:$/, ':00')).filter(Boolean),
-        repas: CZ.date.repas.filter(r => (r.nom || '').trim()) } };
+        repas: CZ.date.repas.filter(r => (r.nom || '').trim()), activites: CZ.date.activites.filter(r => (r.nom || '').trim()) } };
     if (!/^\d{4,8}$/.test(conf.code)) { $('#err-charlize').textContent = 'Le code doit faire 4 à 8 chiffres (ex. 1406 pour le 14 juin).'; f.elements.code.focus(); return; }
     const sansBonne = conf.quiz.findIndex(q => q.question && q.reponses.length < 2);
     if (sansBonne >= 0) { $('#err-charlize').textContent = `Question ${sansBonne + 1} : il faut au moins la bonne réponse et une fausse.`; return; }
@@ -2296,6 +2299,14 @@
   $('#btn-charlize-brut').addEventListener('click', async () => {
     if (await action({ action: 'charlize', config: $('#charlize-config').value }, $('#err-charlize-brut'))) { $('#charlize-config').value = ''; czRemplir(); afficherCharlize(); toast('Site-surprise enregistré 💗'); }
   });
+  // Le date dans ton Google Agenda (Tahiti = UTC-10, pas d'heure d'été)
+  const czAgenda = (r) => {
+    const [h, m] = (r.heure || '19:00').split(':').map(Number), [a, mo, j] = r.jour.split('-').map(Number);
+    const d = Date.UTC(a, mo - 1, j, h + 10, m), f = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const quoi = [r.activite, r.repas].filter(Boolean).join(' + ');
+    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: `Date avec ${(D.charlize && D.charlize.prenom) || 'mon cœur'} 💗`,
+      dates: `${f(d)}/${f(d + 3 * 36e5)}`, details: quoi ? `Au programme : ${quoi}` : 'Notre date', ctz: 'Pacific/Tahiti' });
+  };
   const afficherCharlize = () => {
     if (!CZ) czRemplir();
     const t = $('#charlize-config'), texte = JSON.stringify(D.charlize || {}, null, 2);
@@ -2303,7 +2314,8 @@
     charlizeAffiche = texte;
     const r = D.charlize_reponse;
     $('#charlize-reponse').innerHTML = r && r.jour ? `<div class="boite" style="margin-top:12px"><strong>💌 Elle a dit oui !</strong>
-      <p style="margin:6px 0">${new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${echappe(r.heure || '')} · ${echappe(r.repas || '')}</p>
+      <p style="margin:6px 0">${new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${echappe(r.heure || '')} · ${echappe([r.activite, r.repas].filter(Boolean).join(' + ') || 'surprise')}</p>
+      <div class="ligne" style="margin:0 0 8px"><a class="bouton-lien" href="${czAgenda(r)}" target="_blank" rel="noopener">📅 Ajouter à mon Google Agenda</a><a class="bouton-lien" href="/api/charlize/agenda.ics?${new URLSearchParams({ jour: r.jour, heure: r.heure || '19:00', activite: r.activite || '', repas: r.repas || '', pour: 'moi' })}">Autre agenda (.ics)</a></div>
       <button type="button" class="petit gris" id="charlize-effacer">Effacer sa réponse (pour qu'elle puisse rejouer le date)</button></div>` : '';
   };
   $('#charlize-reponse').addEventListener('click', async (e) => {

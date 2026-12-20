@@ -517,7 +517,7 @@
   $('#vers-date').addEventListener('click', () => aller('date'));
 
   /* ================= 7. On se fait un date ? ================= */
-  const choix = { jour: '', heure: '', repas: '' };
+  const choix = { jour: '', heure: '', activite: '', repas: '' };
   let essaisNon = 0, reponseEnvoyee = false;
   const scene = (html) => { const s = $('#scene-date'); s.innerHTML = html; s.scrollTop = 0; if (!RM) s.firstElementChild?.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 550, easing: 'cubic-bezier(.22,1,.36,1)' }); };
   const entrerDate = () => { if (!APERCU && C.reponse && C.reponse.jour) { Object.assign(choix, C.reponse); return billet(true); } if (!$('#scene-date').childElementCount) demander(); };
@@ -566,35 +566,62 @@
       <p class="erreur" id="d-err" role="alert"></p><button class="btn" id="d-suite" style="width:100%;margin-top:6px">Suivant →</button></div>`);
     $('.heures').onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b) return; choix.heure = b.dataset.h; $$('.heures button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
     $('#d-jour').oninput = () => { $('#d-err').textContent = ''; };
-    $('#d-suite').onclick = () => { choix.jour = $('#d-jour').value; if (!choix.jour) { $('#d-err').textContent = 'Choisis un jour 😘'; return; } repas(); };
+    $('#d-suite').onclick = () => { choix.jour = $('#d-jour').value; if (!choix.jour) { $('#d-err').textContent = 'Choisis un jour 😘'; return; } (C.date.activites || []).length ? activite() : repas(); };
+  };
+  // « On fait quoi ? » : une grille d'activités réglée dans l'admin
+  const grille = (liste, choisi) => liste.map(r => `<button type="button" data-v="${echappe(r.nom)}" aria-pressed="${r.nom === choisi}"><span aria-hidden="true">${echappe(r.icone)}</span>${echappe(r.nom)}</button>`).join('');
+  const activite = () => {
+    scene(`<div style="width:100%;max-width:440px"><h2>On fait quoi ?</h2><p style="color:var(--doux);margin:0 0 18px">Ce qui te ferait plaisir.</p>
+      <div class="repas activites" role="group" aria-label="Choix de l'activité">${grille(C.date.activites, choix.activite)}</div>
+      <p class="erreur" id="d-err" role="alert"></p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:8px"><button class="lien" id="d-retour">← Retour</button><button class="btn" id="d-suite">Suivant →</button></div></div>`);
+    $('.activites').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; choix.activite = b.dataset.v; $$('.activites button').forEach(x => x.setAttribute('aria-pressed', x === b)); pluieDeCoeurs(b, 6); $('#d-err').textContent = ''; };
+    $('#d-retour').onclick = quand;
+    $('#d-suite').onclick = () => { if (!choix.activite) { $('#d-err').textContent = 'Choisis ce qui te tente ✨'; return; } C.date.repas.length ? repas() : billet(false); };
   };
   const repas = () => {
+    const avecActivite = (C.date.activites || []).length > 0;
     const R = C.date.repas.length ? C.date.repas : [{ icone: '✨', nom: 'Surprise' }];
     scene(`<div style="width:100%;max-width:420px"><h2>On mange quoi ?</h2><p style="color:var(--doux);margin:0 0 18px">Choisis, je m'occupe du reste.</p>
       <div class="repas" role="group" aria-label="Choix du repas">${R.map(r => `<button type="button" data-r="${echappe(r.nom)}" aria-pressed="${r.nom === choix.repas}"><span aria-hidden="true">${echappe(r.icone)}</span>${echappe(r.nom)}</button>`).join('')}</div>
       <p class="erreur" id="d-err" role="alert"></p>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:8px"><button class="lien" id="d-retour">← Retour</button><button class="btn" id="d-suite">C'est un date !</button></div></div>`);
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:8px"><button class="lien" id="d-retour">← Retour</button><button class="btn" id="d-suite">C'est un date !</button></div>
+      ${avecActivite ? '<button class="lien" id="d-sans" style="margin-top:6px">Pas besoin de manger cette fois</button>' : ''}</div>`);
     $('.repas').onclick = (e) => { const b = e.target.closest('[data-r]'); if (!b) return; choix.repas = b.dataset.r; $$('.repas button').forEach(x => x.setAttribute('aria-pressed', x === b)); pluieDeCoeurs(b, 6); $('#d-err').textContent = ''; };
-    $('#d-retour').onclick = quand;
+    $('#d-retour').onclick = avecActivite ? activite : quand;
+    if ($('#d-sans')) $('#d-sans').onclick = () => { choix.repas = ''; billet(false); };
     $('#d-suite').onclick = () => { if (!choix.repas) { $('#d-err').textContent = 'Choisis ce qui te fait envie 🍽️'; return; } billet(false); };
   };
   const jourLong = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const heureLisible = (h) => h ? h.replace(':', ' h ').replace(' h 00', ' h') : '';
+  // Ajouter le date à son agenda : Google Agenda (Android, ordinateur) ou fichier .ics (Calendrier de l'iPhone)
+  const agenda = (quoi) => {
+    const [h, m] = (choix.heure || '19:00').split(':').map(Number), [a, mo, j] = choix.jour.split('-').map(Number);
+    const debut = Date.UTC(a, mo - 1, j, h + 10, m), f = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); // Tahiti = UTC-10
+    const google = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: `Date avec ${C.moi || 'toi'} 💗`,
+      dates: `${f(debut)}/${f(debut + 3 * 36e5)}`, details: quoi ? `Au programme : ${quoi} 💗` : 'Notre date 💗', ctz: 'Pacific/Tahiti' });
+    const ics = '/api/charlize/agenda.ics?' + new URLSearchParams({ jour: choix.jour, heure: choix.heure || '19:00', activite: choix.activite || '', repas: choix.repas || '' });
+    const lien = (u, t, cls) => `<a class="${cls}" href="${u}" ${u === google ? 'target="_blank" rel="noopener"' : ''}>${t}</a>`;
+    return IOS ? lien(ics, 'Ajouter à mon calendrier 📅', 'btn clair') + lien(google, 'ou dans Google Agenda', 'lien centre-lien')
+      : lien(google, 'Ajouter à mon agenda 📅', 'btn clair') + lien(ics, 'ou un autre agenda (.ics)', 'lien centre-lien');
+  };
   const billet = async (dejaEnvoye) => {
     if (!dejaEnvoye) confettis(200);
-    const plan = `C'est un date ! ${jourLong(choix.jour)} à ${heureLisible(choix.heure)}, ${choix.repas}. Tu passes me chercher ? ❤️`;
+    const quoi = [choix.activite, choix.repas].filter(Boolean).join(' + ');
+    const plan = `C'est un date ! ${jourLong(choix.jour)} à ${heureLisible(choix.heure)}${quoi ? ', ' + quoi : ''}. Tu passes me chercher ? ❤️`;
     const num = (C.date.numero || '').replace(/[^\d+]/g, '');
     scene(`<div style="display:grid;justify-items:center;width:100%">
       <div class="billet"><div class="haut"><small>ENTRÉE POUR DEUX</small><h3>C'est un date !</h3></div>
         <div class="infos"><div><small>QUAND</small><b>${echappe(jourLong(choix.jour))}</b></div><div><small>À</small><b>${echappe(heureLisible(choix.heure))}</b></div>
-        <div><small>ON MANGE</small><b>${echappe(choix.repas)}</b></div><div><small>AVEC</small><b>${echappe(C.moi || 'moi')}</b></div></div>
+        ${choix.activite ? `<div><small>ON FAIT</small><b>${echappe(choix.activite)}</b></div>` : ''}${choix.repas ? `<div><small>ON MANGE</small><b>${echappe(choix.repas)}</b></div>` : ''}<div><small>AVEC</small><b>${echappe(C.moi || 'moi')}</b></div></div>
         <div class="bas">Sois prête, je passe te chercher 🚗</div></div>
       <div class="envoyer">
         ${num && C.date.whatsapp ? `<a class="btn" href="https://wa.me/${num.replace('+', '')}?text=${encodeURIComponent(plan)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>` : ''}
         ${num ? `<a class="btn ${C.date.whatsapp ? 'clair' : ''}" href="sms:${num}${IOS ? '&' : '?'}body=${encodeURIComponent(plan)}">Envoyer par SMS</a>` : ''}
+        ${agenda(quoi)}
         <button class="btn clair" id="copier">Copier le plan</button>
         <p class="note-recue" id="recue" aria-live="polite"></p>
-        <button class="lien" id="changer">Changer d'avis sur le jour ou le repas</button>
+        <button class="lien" id="changer">Changer d'avis</button>
       </div></div>`);
     $('#copier').onclick = async () => { try { await navigator.clipboard.writeText(plan); $('#recue').textContent = 'Copié ! Colle-le dans ton message 💬'; } catch { $('#recue').textContent = plan; } };
     $('#changer').onclick = () => { reponseEnvoyee = false; quand(); };
