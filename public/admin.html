@@ -240,6 +240,20 @@
   .choix-photos label:has(input:checked) { box-shadow: 0 0 0 3px var(--rouge); }
   .choix-photos label:has(input:checked)::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--rouge); color: #fff; display: grid; place-items: center; font-size: .8rem; font-weight: 700; }
   .choix-photos label:has(input:focus-visible) { outline: 3px solid var(--rouge); outline-offset: 2px; }
+  /* Site-surprise : listes du formulaire */
+  .cz-liste { display: grid; gap: 10px; margin-bottom: 8px; }
+  .cz-item { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; padding: 12px; border-radius: 12px; background: var(--fond, #F6F1EA); box-shadow: inset 0 0 0 1px var(--trait); }
+  .cz-item.cz-photo { grid-template-columns: 76px 1fr auto; }
+  .cz-item.cz-repas { grid-template-columns: 64px 1fr auto; align-items: end; }
+  .cz-ordre { display: grid; gap: 6px; }
+  .cz-choisir { width: 76px; height: 76px; padding: 0; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px var(--trait); display: grid; place-items: center; }
+  .cz-choisir img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cz-vide { font-size: 1.6rem; color: var(--doux); }
+  #cz-musique { display: flex; align-items: center; gap: 12px; }
+  .cz-bonne { color: #1F7A4D; }
+  .cz-vignette { padding: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #fff; }
+  .cz-vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  @media (max-width: 480px) { .cz-item.cz-photo { grid-template-columns: 64px 1fr auto; } .cz-choisir { width: 64px; height: 64px; } }
   .idee { background: var(--rouge-pale); color: var(--rouge); border-radius: 999px; padding: .35rem .8rem; min-height: 36px; font-weight: 600; font-size: .875rem; }
   .piste { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; background: #fff; border-radius: 12px; padding: 8px; box-shadow: 0 1px 0 var(--trait); }
   .piste .champs { display: grid; gap: 6px; }
@@ -722,20 +736,66 @@
     <section data-onglet="reglages" data-nom="Site-surprise" id="s-charlize">
       <h2>Site-surprise</h2>
       <p class="aide">La page <a href="/charlize" target="_blank" rel="noopener">landrypf.com/charlize</a>. Tout se règle ici : le code, les textes, le quiz, les photos et ton numéro. Rien de tout ça n'est dans le code du site : sans le bon code, personne ne peut le lire, même en fouillant la page.</p>
-      <details class="options"><summary>Comment remplir</summary>
-        <ul class="aide" style="margin:8px 0 0;padding-left:1.1rem">
-          <li><b>code</b> : votre date au format jjmm (ex. <code>1406</code> pour le 14 juin). 5 erreurs → bloqué 15 min.</li>
-          <li><b>photos</b> (polaroïds, frise) et <b>musique</b> : envoie-les dans Fichiers (elles sont compressées toutes seules), puis colle leur lien <code>landrypf.com/f/…</code> entre les guillemets. Elles ne s'ouvriront qu'avec le bon code.</li>
-          <li><b>quiz</b> : la <b>première</b> réponse de chaque liste est la bonne (l'ordre est mélangé à l'écran). <b>rate</b> = la phrase taquine si elle se trompe.</li>
-          <li><b>rencontre</b> : <code>2024-06-14T20:30</code> (pour le compteur en direct).</li>
-          <li><b>numero</b> : avec l'indicatif, ex. <code>+68987123456</code>.</li>
-          <li>Les retours à la ligne de la lettre s'écrivent <code>\n</code>.</li>
-        </ul>
-      </details>
-      <textarea id="charlize-config" rows="18" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:.82rem;line-height:1.45;margin-top:10px"></textarea>
-      <div class="ligne"><button type="button" id="btn-charlize">Enregistrer</button><a class="bouton-lien" href="/charlize" target="_blank" rel="noopener">Voir la page</a></div>
-      <p class="erreur" id="err-charlize" role="alert"></p>
       <div id="charlize-reponse"></div>
+      <form id="form-charlize" novalidate>
+        <details class="options" open><summary>Vous deux et le code</summary>
+          <div class="grille deux" style="margin-top:10px">
+            <label>Code secret<input name="code" inputmode="numeric" maxlength="8" pattern="\d{4,8}" placeholder="jjmm, ex. 1406" autocomplete="off"><small class="aide" style="margin:0;font-weight:400">Votre date de rencontre. 5 erreurs → bloqué 15 min.</small></label>
+            <label>Indice (après 3 erreurs)<input name="indice" maxlength="120" placeholder="Le jour où tout a commencé"></label>
+            <label>Son prénom<input name="prenom" maxlength="40"></label>
+            <label>Son surnom<input name="surnom" maxlength="40" placeholder="mon cœur"></label>
+            <label>Ton prénom<input name="moi" maxlength="40"></label>
+            <label>Le jour de votre rencontre<input name="rencontre" type="datetime-local"><small class="aide" style="margin:0;font-weight:400">Pour le compteur « ensemble depuis ».</small></label>
+          </div>
+        </details>
+        <details class="options"><summary>Polaroïds et « je t'aime »</summary>
+          <label style="margin-top:10px">Phrase écrite à la main<input name="jeTaime" maxlength="60" placeholder="Je t'aime tellement"></label>
+          <p class="aide" style="margin:12px 0 6px">Jusqu'à 12 photos éparpillées. La légende s'écrit sous la photo et au dos quand elle la retourne.</p>
+          <div class="cz-liste" id="cz-polaroids"></div>
+          <button type="button" class="gris petit" data-cz-ajout="polaroids">+ Ajouter une photo</button>
+        </details>
+        <details class="options"><summary>Notre histoire (la frise)</summary>
+          <div class="cz-liste" id="cz-frise" style="margin-top:10px"></div>
+          <button type="button" class="gris petit" data-cz-ajout="frise">+ Ajouter un moment</button>
+        </details>
+        <details class="options"><summary>Le quiz</summary>
+          <p class="aide" style="margin:10px 0 6px">L'ordre des réponses est mélangé à l'écran. Un sans-faute débloque le message caché (carte à gratter).</p>
+          <div class="cz-liste" id="cz-quiz"></div>
+          <button type="button" class="gris petit" data-cz-ajout="quiz">+ Ajouter une question</button>
+          <label style="margin-top:12px">Message caché<textarea name="messageCache" maxlength="400" rows="2"></textarea></label>
+        </details>
+        <details class="options"><summary>La lettre</summary>
+          <label style="margin-top:10px">Ta lettre<textarea name="lettre" maxlength="6000" rows="12" placeholder="Mon cœur,&#10;&#10;…"></textarea></label>
+          <label style="margin-top:8px">Signature<input name="signature" maxlength="40"></label>
+        </details>
+        <details class="options"><summary>Le date</summary>
+          <div class="grille deux" style="margin-top:10px">
+            <label>Ton numéro<input name="numero" type="tel" inputmode="tel" placeholder="+689 87 12 34 56"><small class="aide" style="margin:0;font-weight:400">Avec l'indicatif. Vide = seulement « Copier ».</small></label>
+            <label>Heures proposées<input name="heures" placeholder="18:30, 19:00, 19:30"></label>
+          </div>
+          <label class="case" style="margin-top:10px"><input type="checkbox" name="whatsapp"> Proposer WhatsApp (en plus du SMS)</label>
+          <p class="aide" style="margin:12px 0 6px">Choix du repas</p>
+          <div class="cz-liste" id="cz-repas"></div>
+          <button type="button" class="gris petit" data-cz-ajout="repas">+ Ajouter un choix</button>
+        </details>
+        <details class="options"><summary>La musique</summary>
+          <p class="aide" style="margin:10px 0 6px">Votre chanson (mp3 envoyé dans Fichiers). Elle démarre quand elle tape le bon code.</p>
+          <div class="cz-piece" id="cz-musique"></div>
+        </details>
+        <p class="aide" style="margin-top:12px">Les photos et la chanson choisies ici ne s'ouvrent qu'avec le bon code (et sur tes appareils où l'admin est connecté). Utilise des fichiers à part : une photo de ta galerie choisie ici disparaîtrait de la galerie publique.</p>
+        <div class="ligne"><button type="submit" id="btn-charlize">Enregistrer</button><a class="bouton-lien" href="/charlize?apercu" target="_blank" rel="noopener">Aperçu depuis le début</a></div>
+        <p class="erreur" id="err-charlize" role="alert"></p>
+      </form>
+      <details class="options" style="margin-top:14px"><summary>Mode avancé (texte brut)</summary>
+        <textarea id="charlize-config" rows="14" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:.82rem;line-height:1.45;margin-top:10px"></textarea>
+        <div class="ligne"><button type="button" class="gris" id="btn-charlize-brut">Enregistrer le texte brut</button></div>
+        <p class="erreur" id="err-charlize-brut" role="alert"></p>
+      </details>
+      <dialog id="fen-cz-fichier" aria-labelledby="cz-fichier-titre" style="width:min(560px,94vw)">
+        <h2 id="cz-fichier-titre" style="margin-top:0">Choisir</h2>
+        <div class="choix-photos" id="cz-fichiers"></div>
+        <div class="ligne"><button type="button" class="gris" id="cz-fichier-aucun">Aucun</button><button type="button" class="gris" id="cz-fichier-fermer">Fermer</button></div>
+      </dialog>
     </section>
 
     <section data-onglet="reglages" data-nom="Menu" id="s-menu">
@@ -2144,10 +2204,101 @@
      Menu du site : ordre et pages affichées
      ===================================================================== */
   // ----- Site-surprise /charlize -----
-  let charlizeAffiche = '';
+  // Le formulaire garde ses propres listes : on ne le remplit qu'au premier chargement et après un enregistrement,
+  // pour ne jamais écraser ce que tu es en train d'écrire.
+  let charlizeAffiche = '', CZ = null;
+  const CZ_VIDE = { polaroids: () => ({ photo: '', legende: '' }), frise: () => ({ date: '', titre: '', texte: '', photo: '' }),
+    quiz: () => ({ question: '', reponses: ['', '', ''], rate: '' }), repas: () => ({ icone: '', nom: '' }) };
+  const CZ_MAX = { polaroids: 12, frise: 12, quiz: 8, repas: 9 };
+  const czFichier = (id) => D.fichiers.find(f => f.id === id);
+  const czPiece = (id, type, cle) => {
+    const f = id && czFichier(id);
+    const vu = !f ? '<span class="cz-vide">＋</span>' : f.type.startsWith('image/') ? `<img src="${f.url}" alt="" loading="lazy">` : '<span class="cz-vide">🎵</span>';
+    return `<button type="button" class="cz-choisir" data-cz-fichier="${cle}" data-type="${type}" aria-label="${f ? 'Changer : ' + echappe(f.nom) : 'Choisir ' + (type === 'audio' ? 'une chanson' : 'une photo')}">${vu}</button>${f && type === 'audio' ? `<span>${echappe(f.nom)}</span>` : ''}`;
+  };
+  const czLigne = (liste, x, i) => {
+    const sup = `<button type="button" class="gris petit cz-sup" data-cz-sup="${liste}:${i}" aria-label="Retirer">✕</button>`;
+    const ordre = `<div class="cz-ordre"><button type="button" class="gris petit" data-cz-monte="${liste}:${i}" aria-label="Monter" ${i ? '' : 'disabled'}>↑</button>${sup}</div>`;
+    const ch = (nom, val, attrs = '') => `<input data-cz="${liste}:${i}:${nom}" value="${echappe(val || '')}" ${attrs}>`;
+    if (liste === 'polaroids') return `<div class="cz-item cz-photo">${czPiece(x.photo, 'image', liste + ':' + i)}<label>Légende${ch('legende', x.legende, 'maxlength="80"')}</label>${ordre}</div>`;
+    if (liste === 'frise') return `<div class="cz-item cz-photo">${czPiece(x.photo, 'image', liste + ':' + i)}<div class="grille"><div class="grille deux"><label>Date${ch('date', x.date, 'maxlength="40" placeholder="14 juin 2024"')}</label><label>Titre${ch('titre', x.titre, 'maxlength="80"')}</label></div>
+      <label>Phrase<textarea data-cz="${liste}:${i}:texte" maxlength="300" rows="2">${echappe(x.texte || '')}</textarea></label></div>${ordre}</div>`;
+    if (liste === 'quiz') { const r = x.reponses || [];
+      return `<div class="cz-item"><div class="grille"><label>Question ${i + 1}${ch('question', x.question, 'maxlength="160"')}</label>
+      <div class="grille deux"><label class="cz-bonne">✓ Bonne réponse${ch('r0', r[0], 'maxlength="80"')}</label><label>Fausse réponse${ch('r1', r[1], 'maxlength="80"')}</label><label>Fausse réponse${ch('r2', r[2], 'maxlength="80"')}</label><label>Fausse (facultative)${ch('r3', r[3], 'maxlength="80"')}</label></div>
+      <label>Si elle se trompe${ch('rate', x.rate, 'maxlength="160" placeholder="Hmm… tu as oublié ? 😏"')}</label></div>${ordre}</div>`; }
+    return `<div class="cz-item cz-repas"><label>Icône${ch('icone', x.icone, 'maxlength="8" style="text-align:center;font-size:1.3rem"')}</label><label>Plat${ch('nom', x.nom, 'maxlength="30"')}</label>${ordre}</div>`;
+  };
+  const czDessiner = (liste) => {
+    $('#cz-' + liste).innerHTML = (liste === 'repas' ? CZ.date.repas : CZ[liste]).map((x, i) => czLigne(liste, x, i)).join('') || '<p class="vide" style="margin:0 0 8px">Rien pour l\'instant.</p>';
+    const b = $(`[data-cz-ajout="${liste}"]`); b.hidden = (liste === 'repas' ? CZ.date.repas : CZ[liste]).length >= CZ_MAX[liste];
+  };
+  const czRemplir = () => {
+    CZ = JSON.parse(JSON.stringify(D.charlize || {}));
+    CZ.polaroids ||= []; CZ.frise ||= []; CZ.quiz ||= []; CZ.date ||= {}; CZ.date.repas ||= []; CZ.date.heures ||= [];
+    const f = $('#form-charlize');
+    for (const k of ['code', 'indice', 'prenom', 'surnom', 'moi', 'jeTaime', 'messageCache', 'lettre', 'signature']) f.elements[k].value = CZ[k] || '';
+    f.elements.rencontre.value = (CZ.rencontre || '').length === 10 ? CZ.rencontre + 'T00:00' : (CZ.rencontre || '');
+    f.elements.numero.value = CZ.date.numero || '';
+    f.elements.heures.value = CZ.date.heures.join(', ');
+    f.elements.whatsapp.checked = CZ.date.whatsapp !== false;
+    ['polaroids', 'frise', 'quiz', 'repas'].forEach(czDessiner);
+    $('#cz-musique').innerHTML = czPiece(CZ.musique, 'audio', 'musique');
+  };
+  const czListe = (nom) => nom === 'repas' ? CZ.date.repas : CZ[nom];
+  // Ce qui est tapé dans les listes est recopié au fil de l'eau
+  $('#form-charlize').addEventListener('input', (e) => {
+    const k = e.target.dataset.cz; if (!k) return;
+    const [liste, i, champ] = k.split(':'), x = czListe(liste)[+i];
+    if (/^r\d$/.test(champ)) { x.reponses ||= []; x.reponses[+champ[1]] = e.target.value; } else x[champ] = e.target.value;
+  });
+  $('#form-charlize').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.czAjout) { const l = b.dataset.czAjout; czListe(l).push(CZ_VIDE[l]()); czDessiner(l); $(`#cz-${l} .cz-item:last-child input, #cz-${l} .cz-item:last-child .cz-choisir`)?.focus(); }
+    else if (b.dataset.czSup) { const [l, i] = b.dataset.czSup.split(':'); czListe(l).splice(+i, 1); czDessiner(l); }
+    else if (b.dataset.czMonte) { const [l, i] = b.dataset.czMonte.split(':'), a = czListe(l), n = +i; [a[n - 1], a[n]] = [a[n], a[n - 1]]; czDessiner(l); }
+    else if (b.dataset.czFichier) czOuvrir(b.dataset.czFichier, b.dataset.type);
+  });
+  // Choix d'une photo ou de la chanson parmi tes fichiers
+  let czCible = null;
+  const czOuvrir = (cle, type) => {
+    czCible = cle;
+    const liste = D.fichiers.filter(f => f.type.startsWith(type + '/') && !f.expire && !f.album && !f.galerie);
+    $('#cz-fichier-titre').textContent = type === 'audio' ? 'Choisir la chanson' : 'Choisir une photo';
+    $('#cz-fichiers').style.gridTemplateColumns = type === 'audio' ? '1fr' : '';
+    $('#cz-fichiers').innerHTML = liste.length ? liste.map(f => type === 'audio'
+      ? `<button type="button" class="gris" data-id="${f.id}" style="text-align:left">🎵 ${echappe(f.nom)}</button>`
+      : `<button type="button" data-id="${f.id}" class="cz-vignette" title="${echappe(f.nom)}"><img src="${f.url}" alt="${echappe(f.nom)}" loading="lazy"></button>`).join('')
+      : `<p class="vide">Aucun${type === 'audio' ? ' mp3' : 'e photo'} disponible. Envoie-${type === 'audio' ? 'le' : 'la'} d'abord dans Fichiers (hors galerie et album).</p>`;
+    $('#fen-cz-fichier').showModal();
+  };
+  const czChoisir = (id) => {
+    if (czCible === 'musique') { CZ.musique = id; $('#cz-musique').innerHTML = czPiece(id, 'audio', 'musique'); }
+    else { const [l, i] = czCible.split(':'); czListe(l)[+i].photo = id; czDessiner(l); }
+    $('#fen-cz-fichier').close();
+  };
+  $('#cz-fichiers').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) czChoisir(b.dataset.id); });
+  $('#cz-fichier-aucun').addEventListener('click', () => czChoisir(''));
+  $('#cz-fichier-fermer').addEventListener('click', () => $('#fen-cz-fichier').close());
+  $('#form-charlize').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, v = (k) => f.elements[k].value.trim();
+    const conf = { ...CZ, code: v('code'), indice: v('indice'), prenom: v('prenom'), surnom: v('surnom'), moi: v('moi'), rencontre: v('rencontre'),
+      jeTaime: v('jeTaime'), messageCache: v('messageCache'), lettre: f.elements.lettre.value.trim(), signature: v('signature'),
+      quiz: CZ.quiz.map(q => ({ ...q, reponses: (q.reponses || []).map(r => (r || '').trim()).filter(Boolean) })),
+      date: { ...CZ.date, numero: v('numero'), whatsapp: f.elements.whatsapp.checked, heures: v('heures').split(/[,;\s]+/).map(h => h.replace(/h/i, ':').replace(/:$/, ':00')).filter(Boolean),
+        repas: CZ.date.repas.filter(r => (r.nom || '').trim()) } };
+    if (!/^\d{4,8}$/.test(conf.code)) { $('#err-charlize').textContent = 'Le code doit faire 4 à 8 chiffres (ex. 1406 pour le 14 juin).'; f.elements.code.focus(); return; }
+    const sansBonne = conf.quiz.findIndex(q => q.question && q.reponses.length < 2);
+    if (sansBonne >= 0) { $('#err-charlize').textContent = `Question ${sansBonne + 1} : il faut au moins la bonne réponse et une fausse.`; return; }
+    if (await action({ action: 'charlize', config: conf }, $('#err-charlize'))) { czRemplir(); toast('Site-surprise enregistré 💗'); }
+  });
+  $('#btn-charlize-brut').addEventListener('click', async () => {
+    if (await action({ action: 'charlize', config: $('#charlize-config').value }, $('#err-charlize-brut'))) { $('#charlize-config').value = ''; czRemplir(); afficherCharlize(); toast('Site-surprise enregistré 💗'); }
+  });
   const afficherCharlize = () => {
+    if (!CZ) czRemplir();
     const t = $('#charlize-config'), texte = JSON.stringify(D.charlize || {}, null, 2);
-    // On ne remplace pas ce que tu es en train d'écrire
     if (document.activeElement !== t && (t.value === '' || t.value === charlizeAffiche)) t.value = texte;
     charlizeAffiche = texte;
     const r = D.charlize_reponse;
@@ -2155,10 +2306,6 @@
       <p style="margin:6px 0">${new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${echappe(r.heure || '')} · ${echappe(r.repas || '')}</p>
       <button type="button" class="petit gris" id="charlize-effacer">Effacer sa réponse (pour qu'elle puisse rejouer le date)</button></div>` : '';
   };
-  $('#btn-charlize').addEventListener('click', async () => {
-    const d = await action({ action: 'charlize', config: $('#charlize-config').value }, $('#err-charlize'));
-    if (d) { $('#charlize-config').value = ''; afficherCharlize(); toast('Site-surprise enregistré 💗'); }
-  });
   $('#charlize-reponse').addEventListener('click', async (e) => {
     if (e.target.id === 'charlize-effacer' && confirm('Effacer sa réponse ? Elle pourra refaire le choix du jour et du repas.')) { if (await action({ action: 'charlize_reponse_effacer' })) toast('Réponse effacée'); }
   });

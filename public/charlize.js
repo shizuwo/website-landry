@@ -13,6 +13,8 @@
   const COULEURS = [['#ff4d6d', '#a3102b'], ['#ffc2d1', '#e0527a'], ['#fff4f6', '#e3b9c4'], ['#ffc49b', '#e0733a'], ['#ffe08a', '#d99a12'],
     ['#d7b8ff', '#8a4fd6'], ['#ff7ac6', '#c2185b'], ['#ff8a80', '#d84343'], ['#e2416d', '#6d0718']];
   let C = null;                 // le contenu, après le bon code
+  // /charlize?apercu : rejoue tout depuis le clavier, sans toucher à sa réponse (pour toi)
+  const APERCU = new URLSearchParams(location.search).has('apercu');
   let longueur = 4;             // nombre de chiffres du code
 
   /* ================= Écrans et transitions ================= */
@@ -356,6 +358,9 @@
     if (!RM) requestAnimationFrame(elan);
   };
   $('#polas').addEventListener('pointerup', lacher);
+  // iPhone : le double tap sur une photo la retourne, il ne doit jamais zoomer la page
+  $('#polas').addEventListener('touchend', (e) => { if (e.target.closest('.pola')) e.preventDefault(); }, { passive: false });
+  $('#polas').addEventListener('dblclick', (e) => e.preventDefault());
   $('#polas').addEventListener('pointercancel', lacher);
   $('#vers-histoire').addEventListener('click', () => aller('histoire'));
 
@@ -515,7 +520,7 @@
   const choix = { jour: '', heure: '', repas: '' };
   let essaisNon = 0, reponseEnvoyee = false;
   const scene = (html) => { const s = $('#scene-date'); s.innerHTML = html; s.scrollTop = 0; if (!RM) s.firstElementChild?.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 550, easing: 'cubic-bezier(.22,1,.36,1)' }); };
-  const entrerDate = () => { if (C.reponse && C.reponse.jour) { Object.assign(choix, C.reponse); return billet(true); } if (!$('#scene-date').childElementCount) demander(); };
+  const entrerDate = () => { if (!APERCU && C.reponse && C.reponse.jour) { Object.assign(choix, C.reponse); return billet(true); } if (!$('#scene-date').childElementCount) demander(); };
   const demander = () => {
     essaisNon = 0;
     scene(`<div><svg class="gros-coeur" aria-hidden="true"><use href="#coeur"/></svg>
@@ -593,7 +598,8 @@
       </div></div>`);
     $('#copier').onclick = async () => { try { await navigator.clipboard.writeText(plan); $('#recue').textContent = 'Copié ! Colle-le dans ton message 💬'; } catch { $('#recue').textContent = plan; } };
     $('#changer').onclick = () => { reponseEnvoyee = false; quand(); };
-    if (!dejaEnvoye && !reponseEnvoyee) {
+    if (APERCU) $('#recue').textContent = 'Aperçu : rien n’a été envoyé, sa réponse est intacte.';
+    else if (!dejaEnvoye && !reponseEnvoyee) {
       reponseEnvoyee = true;
       try {
         const r = await fetch('/api/charlize/reponse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(choix) });
@@ -638,15 +644,16 @@
   const ouvrir = async () => {
     envoi = true;
     $('#coeur-code').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 500, fill: 'forwards' });
-    const ok = await charger();
+    const ok = C || await charger();
     if (!ok) { envoi = false; $('#taquin').textContent = 'Oups, réessaie'; saisie = ''; dessinerPoints(); return; }
     preparerTout(); spectacle();
   };
 
   // Au chargement : déjà ouvert sur ce téléphone ? → écran de retour ; sinon le clavier
+  if (APERCU) $('#bandeau-apercu').hidden = false;
   (async () => {
     try {
-      if (await charger()) { preparerTout(); return ecranRetour(); }
+      if (await charger() && !APERCU) { preparerTout(); return ecranRetour(); }
     } catch {}
     preparerClavier(); montrer('s-code');
   })();
