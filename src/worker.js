@@ -491,7 +491,8 @@ async function charlizeCode(request, env, ctx) {
   if (String(b.code || '') === c.code) {
     await env.DB.prepare('DELETE FROM limites WHERE cle IN (?, ?)').bind(kb, kn).run();
     const fin = now + 60 * 864e5;
-    notifier(env, ctx, '🌹 Le site-surprise est ouvert', `${c.prenom || 'Elle'} vient de taper le bon code.`);
+    // Pas de notification quand c'est toi qui testes depuis ton appareil de confiance
+    if (!(await appareilDeConfiance(request, env))) notifier(env, ctx, '🌹 Le site-surprise est ouvert', `${c.prenom || 'Elle'} vient de taper le bon code.`);
     return json({ ok: true }, { headers: { 'set-cookie': `charlize=${fin}.${await signer(env, 'charlize:' + fin + ':' + c.code)}; Path=/; Max-Age=${60 * 86400}; HttpOnly; Secure; SameSite=Lax` } });
   }
   const essais = (lignes[kn] || 0) + 1;
@@ -549,7 +550,8 @@ async function servirFichier(request, env, ctx, id) {
 
   // Photo ou musique du site-surprise : seulement après le bon code
   const ch = await configCharlize(env);
-  if (fichiersCharlize(ch).has(id) && !(await charlizeOuvert(request, env, ch))) {
+  // (ou depuis un appareil de confiance de l'admin, pour voir les miniatures)
+  if (fichiersCharlize(ch).has(id) && !(await charlizeOuvert(request, env, ch)) && !(await appareilDeConfiance(request, env))) {
     return pageSimple('Introuvable', '<p>Ce fichier n\'existe pas ou a été supprimé.</p><a class="btn" href="/">Aller sur le site</a>', 404);
   }
   if (f.album && !(await albumOuvert(request, env))) {
