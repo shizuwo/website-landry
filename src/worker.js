@@ -1745,16 +1745,6 @@ async function adminEcrire(request, env) {
       await ecrireReglage(env, 'charlize', JSON.stringify(conf));
       return json({ ok: true, config: conf });
     }
-    // --- Notification de test : dit clairement ce qui coince ---
-    case 'notif_test': {
-      if (!env.NTFY_TOPIC) return json({ ok: false, raison: 'absent' });
-      try {
-        const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ topic: env.NTFY_TOPIC, title: '🔔 Test réussi', message: 'Les notifications de landrypf.com arrivent bien sur ce téléphone.', tags: ['hibiscus'], click: 'https://landrypf.com/admin' }) });
-        return json({ ok: r.ok, raison: r.ok ? '' : 'ntfy', statut: r.status, canal: env.NTFY_TOPIC.length });
-      } catch { return json({ ok: false, raison: 'reseau' }); }
-    }
-
     case 'charlize_reponse_effacer':
       await env.DB.prepare("DELETE FROM reglages WHERE cle = 'charlize_reponse'").run();
       break;
