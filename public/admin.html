@@ -731,6 +731,12 @@
         <label class="interrupteur"><span>Livre d'or<small>Les visiteurs laissent un mot public (après ta validation)</small></span><span class="bascule"><input type="checkbox" name="livre_actif"><span></span></span></label>
         <label class="interrupteur"><span>Formulaire « Me contacter »<small>Les messages privés qui arrivent dans ta boîte</small></span><span class="bascule"><input type="checkbox" name="contact_actif"><span></span></span></label>
       </form>
+      <h2 style="margin-top:22px">Notifications</h2>
+      <div class="boite">
+        <p class="aide" style="margin-bottom:10px">Elles arrivent dans l'appli ntfy de ton téléphone : nouveau message, livre d'or, admin bloqué, site-surprise ouvert, « elle a dit oui ».</p>
+        <div class="ligne" style="margin-top:0"><button type="button" class="gris" id="btn-notif-test">🔔 Envoyer une notification de test</button></div>
+        <p class="aide" id="notif-resultat" role="status" style="margin:10px 0 0"></p>
+      </div>
     </section>
 
     <section data-onglet="reglages" data-nom="Site-surprise" id="s-charlize">
@@ -2318,6 +2324,18 @@
       <div class="ligne" style="margin:0 0 8px"><a class="bouton-lien" href="${czAgenda(r)}" target="_blank" rel="noopener">📅 Ajouter à mon Google Agenda</a><a class="bouton-lien" href="/api/charlize/agenda.ics?${new URLSearchParams({ jour: r.jour, heure: r.heure || '19:00', activite: r.activite || '', repas: r.repas || '', pour: 'moi' })}">Autre agenda (.ics)</a></div>
       <button type="button" class="petit gris" id="charlize-effacer">Effacer sa réponse (pour qu'elle puisse rejouer le date)</button></div>` : '';
   };
+  // Notification de test : envoie tout de suite, ou explique ce qui manque
+  $('#btn-notif-test').addEventListener('click', async (e) => {
+    const b = e.currentTarget, z = $('#notif-resultat');
+    b.disabled = true; z.textContent = 'Envoi…';
+    try {
+      const d = await appel('POST', { action: 'notif_test' });
+      z.innerHTML = d.ok ? '✅ Envoyée. Elle doit arriver dans quelques secondes. Rien ? Vérifie que l\'appli ntfy est abonnée au <b>même nom</b> (majuscules comprises) sur le serveur ntfy.sh, et que ses notifications sont autorisées.'
+        : d.raison === 'absent' ? '⚠️ <b>NTFY_TOPIC n\'est pas configuré.</b> Cloudflare → Workers → website-landry → Settings → Variables and Secrets → Add : type <b>Secret</b>, nom <code>NTFY_TOPIC</code>, valeur = le nom de ton canal ntfy.'
+        : d.raison === 'ntfy' ? `⚠️ ntfy a refusé l'envoi (code ${d.statut}). Réessaie dans une minute.` : '⚠️ ntfy ne répond pas. Réessaie dans une minute.';
+    } catch (err) { z.textContent = err.message; }
+    b.disabled = false;
+  });
   $('#charlize-reponse').addEventListener('click', async (e) => {
     if (e.target.id === 'charlize-effacer' && confirm('Effacer sa réponse ? Elle pourra refaire le choix du jour et du repas.')) { if (await action({ action: 'charlize_reponse_effacer' })) toast('Réponse effacée'); }
   });
