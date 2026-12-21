@@ -242,6 +242,11 @@
   .choix-photos label:has(input:focus-visible) { outline: 3px solid var(--rouge); outline-offset: 2px; }
   /* Site-surprise : listes du formulaire */
   .cz-liste { display: grid; gap: 10px; margin-bottom: 8px; }
+  .cz-date { padding: 12px 0; border-top: 1px solid var(--trait); }
+  .cz-date:first-of-type { margin-top: 8px; }
+  .cz-date.passe { opacity: .7; }
+  .cz-jour { display: inline-block; }
+  .cz-jour::first-letter { text-transform: uppercase; }
   .cz-item { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; padding: 12px; border-radius: 12px; background: var(--fond, #F6F1EA); box-shadow: inset 0 0 0 1px var(--trait); }
   .cz-item.cz-photo { grid-template-columns: 76px 1fr auto; }
   .cz-item.cz-repas { grid-template-columns: 64px 1fr auto; align-items: end; }
@@ -2312,14 +2317,20 @@
     const t = $('#charlize-config'), texte = JSON.stringify(D.charlize || {}, null, 2);
     if (document.activeElement !== t && (t.value === '' || t.value === charlizeAffiche)) t.value = texte;
     charlizeAffiche = texte;
-    const r = D.charlize_reponse;
-    $('#charlize-reponse').innerHTML = r && r.jour ? `<div class="boite" style="margin-top:12px"><strong>💌 Elle a dit oui !</strong>
-      <p style="margin:6px 0">${new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${echappe(r.heure || '')} · ${echappe([r.activite, r.repas].filter(Boolean).join(' + ') || 'surprise')}</p>
-      <div class="ligne" style="margin:0 0 8px"><a class="bouton-lien" href="${czAgenda(r)}" target="_blank" rel="noopener">📅 Ajouter à mon Google Agenda</a><a class="bouton-lien" href="/api/charlize/agenda.ics?${new URLSearchParams({ jour: r.jour, heure: r.heure || '19:00', activite: r.activite || '', repas: r.repas || '', pour: 'moi' })}">Autre agenda (.ics)</a></div>
-      <button type="button" class="petit gris" id="charlize-effacer">Effacer sa réponse (pour qu'elle puisse rejouer le date)</button></div>` : '';
+    // Tous les dates qu'elle a planifiés : à venir d'abord, puis les souvenirs
+    const L = D.charlize_dates || [], fin = (r) => new Date(`${r.jour}T${(r.heure || '19:00').padStart(5, '0')}`).getTime() + 3 * 36e5;
+    const venir = L.filter(r => fin(r) > Date.now()), passes = L.filter(r => fin(r) <= Date.now()).reverse();
+    const ligneDate = (r, passe) => `<div class="cz-date${passe ? ' passe' : ''}">
+      <p style="margin:0"><strong class="cz-jour">${new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> à ${echappe(r.heure || '')} · ${echappe([r.activite, r.repas].filter(Boolean).join(' + ') || 'surprise')}</p>
+      ${passe ? '' : `<div class="ligne" style="margin:8px 0 0"><a class="bouton-lien" href="${czAgenda(r)}" target="_blank" rel="noopener">📅 Google Agenda</a><a class="bouton-lien" href="/api/charlize/agenda.ics?${new URLSearchParams({ jour: r.jour, heure: r.heure || '19:00', activite: r.activite || '', repas: r.repas || '', pour: 'moi' })}">Autre agenda (.ics)</a></div>`}
+      <button type="button" class="petit gris" data-cz-date-sup="${echappe(r.id)}" style="margin-top:8px">Supprimer</button></div>`;
+    $('#charlize-reponse').innerHTML = L.length ? `<div class="boite" style="margin-top:12px"><strong>💌 Ses dates (${L.length})</strong>
+      ${venir.length ? venir.map(r => ligneDate(r, false)).join('') : '<p class="vide" style="margin:8px 0 0">Aucun date à venir.</p>'}
+      ${passes.length ? `<details style="margin-top:10px"><summary>Souvenirs (${passes.length})</summary>${passes.map(r => ligneDate(r, true)).join('')}</details>` : ''}</div>` : '';
   };
   $('#charlize-reponse').addEventListener('click', async (e) => {
-    if (e.target.id === 'charlize-effacer' && confirm('Effacer sa réponse ? Elle pourra refaire le choix du jour et du repas.')) { if (await action({ action: 'charlize_reponse_effacer' })) toast('Réponse effacée'); }
+    const id = e.target.dataset.czDateSup;
+    if (id && confirm('Supprimer ce date ? Il disparaîtra aussi de sa liste.')) { if (await action({ action: 'charlize_date_supprimer', id })) toast('Date supprimé'); }
   });
   const NOMS_MENU = { accueil: 'Accueil', galerie: 'Galerie', plongee: 'Plongée', jeu: 'Jeu Honu', album: 'Album privé', liens: 'Mes liens' };
   const AIDE_MENU = { jeu: 'Aussi accessible depuis la page Plongée', album: 'Protégé par mot de passe' };

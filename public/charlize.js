@@ -516,13 +516,20 @@
   $('#tout-afficher').addEventListener('click', () => { toutDeSuite = true; clearTimeout(frappe); $('#texte-lettre').textContent = C.lettre || ''; $('#tout-afficher').hidden = true; signer(); });
   $('#vers-date').addEventListener('click', () => aller('date'));
 
-  /* ================= 7. On se fait un date ? ================= */
-  const choix = { jour: '', heure: '', activite: '', repas: '' };
-  let essaisNon = 0, reponseEnvoyee = false;
+  /* ================= 7. On se fait un date ? (et tous nos dates) ================= */
+  // choix = le date en cours de création ou de modification (id = date déjà enregistré)
+  const choix = { id: '', jour: '', heure: '', activite: '', repas: '', sansRepas: false };
+  let essaisNon = 0;
+  const viderChoix = () => Object.assign(choix, { id: '', jour: '', heure: '', activite: '', repas: '', sansRepas: false });
   const scene = (html) => { const s = $('#scene-date'); s.innerHTML = html; s.scrollTop = 0; if (!RM) s.firstElementChild?.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 550, easing: 'cubic-bezier(.22,1,.36,1)' }); };
-  const entrerDate = () => { if (!APERCU && C.reponse && C.reponse.jour) { Object.assign(choix, C.reponse); return billet(true); } if (!$('#scene-date').childElementCount) demander(); };
+  const mesDates = () => (APERCU ? [] : (C.dates || []));
+  const debutDate = (d) => new Date(`${d.jour}T${(d.heure || '19:00').padStart(5, '0')}`);
+  const aVenir = (d) => debutDate(d).getTime() + 3 * 36e5 > Date.now();
+  const prochain = () => mesDates().filter(aVenir)[0];
+  const quoiDe = (d) => [d.activite, d.repas].filter(Boolean).join(' + ');
+  const entrerDate = () => { if (mesDates().length) return nosDates(); if (!$('#scene-date').childElementCount) demander(); };
   const demander = () => {
-    essaisNon = 0;
+    essaisNon = 0; viderChoix();
     scene(`<div><svg class="gros-coeur" aria-hidden="true"><use href="#coeur"/></svg>
       <h2>${echappe(C.prenom || 'Mon cœur')}, on se fait un date ?</h2>
       <p class="bulle-non" id="bulle-non" aria-live="polite"></p>
@@ -556,17 +563,34 @@
       <p style="color:var(--doux);margin:6px 0 22px">Je m'étais préparé à te supplier, franchement.</p><button class="btn" id="d-suite">Continuer →</button></div>`);
     $('#d-suite').onclick = quand;
   };
+  // Un nouveau date, depuis la liste
+  const nouveau = () => { viderChoix(); quand(); };
+  const modifier = (d) => { viderChoix(); Object.assign(choix, d, { sansRepas: !d.repas && !!d.activite }); quand(); };
+  const retourListe = () => (mesDates().length ? nosDates() : null);
+
+  // Le jour, puis l'heure au curseur (il s'arrête sur les heures proposées dans l'admin)
   const quand = () => {
     const t = new Date(), min = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
     const heures = C.date.heures.length ? C.date.heures : ['19:00'];
-    if (!choix.heure) choix.heure = heures[Math.min(2, heures.length - 1)];
-    scene(`<div class="carte-date"><h3>Alors… tu es libre quand ?</h3>
+    if (!heures.includes(choix.heure)) choix.heure = heures[Math.min(Math.floor(heures.length / 2), heures.length - 1)];
+    const titre = choix.id ? 'On change quoi ?' : mesDates().length ? 'Un nouveau date ✨' : 'Alors… tu es libre quand ?';
+    scene(`<div class="carte-date"><h3>${titre}</h3>
       <label for="d-jour">Le jour</label><input type="date" id="d-jour" min="${min}" value="${choix.jour}">
-      <label id="l-heure">L'heure</label><div class="heures" role="group" aria-labelledby="l-heure">${heures.map(h => `<button type="button" data-h="${h}" aria-pressed="${h === choix.heure}">${h.replace(':', ' h ').replace(' h 00', ' h')}</button>`).join('')}</div>
-      <p class="erreur" id="d-err" role="alert"></p><button class="btn" id="d-suite" style="width:100%;margin-top:6px">Suivant →</button></div>`);
-    $('.heures').onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b) return; choix.heure = b.dataset.h; $$('.heures button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+      <label for="d-heure">L'heure</label>
+      <div class="curseur-heure">
+        <output id="d-heure-vu" for="d-heure">${heureLisible(choix.heure)}</output>
+        <input type="range" id="d-heure" min="0" max="${heures.length - 1}" step="1" value="${heures.indexOf(choix.heure)}" aria-valuetext="${heureLisible(choix.heure)}" ${heures.length < 2 ? 'disabled' : ''}>
+        <div class="bornes" aria-hidden="true"><span>${heureLisible(heures[0])}</span><span>${heureLisible(heures[heures.length - 1])}</span></div>
+      </div>
+      <p class="erreur" id="d-err" role="alert"></p>
+      <button class="btn" id="d-suite" style="width:100%;margin-top:6px">Suivant →</button>
+      ${choix.id || mesDates().length ? `<div class="pied-date"><button class="lien" id="d-liste">← Nos dates</button>${choix.id ? '<button class="lien danger" id="d-annuler">Annuler ce date</button>' : ''}</div>` : ''}</div>`);
+    const curseur = $('#d-heure');
+    curseur.oninput = () => { choix.heure = heures[+curseur.value]; $('#d-heure-vu').textContent = heureLisible(choix.heure); curseur.setAttribute('aria-valuetext', heureLisible(choix.heure)); if (navigator.vibrate) navigator.vibrate(4); };
     $('#d-jour').oninput = () => { $('#d-err').textContent = ''; };
     $('#d-suite').onclick = () => { choix.jour = $('#d-jour').value; if (!choix.jour) { $('#d-err').textContent = 'Choisis un jour 😘'; return; } (C.date.activites || []).length ? activite() : repas(); };
+    if ($('#d-liste')) $('#d-liste').onclick = nosDates;
+    if ($('#d-annuler')) $('#d-annuler').onclick = annuler;
   };
   // « On fait quoi ? » : une grille d'activités réglée dans l'admin
   const grille = (liste, choisi) => liste.map(r => `<button type="button" data-v="${echappe(r.nom)}" aria-pressed="${r.nom === choisi}"><span aria-hidden="true">${echappe(r.icone)}</span>${echappe(r.nom)}</button>`).join('');
@@ -577,62 +601,115 @@
       <div style="display:flex;gap:10px;justify-content:center;margin-top:8px"><button class="lien" id="d-retour">← Retour</button><button class="btn" id="d-suite">Suivant →</button></div></div>`);
     $('.activites').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; choix.activite = b.dataset.v; $$('.activites button').forEach(x => x.setAttribute('aria-pressed', x === b)); pluieDeCoeurs(b, 6); $('#d-err').textContent = ''; };
     $('#d-retour').onclick = quand;
-    $('#d-suite').onclick = () => { if (!choix.activite) { $('#d-err').textContent = 'Choisis ce qui te tente ✨'; return; } C.date.repas.length ? repas() : billet(false); };
+    $('#d-suite').onclick = () => { if (!choix.activite) { $('#d-err').textContent = 'Choisis ce qui te tente ✨'; return; } C.date.repas.length ? repas() : enregistrer(); };
   };
+  // « On mange quoi ? » avec une vraie case « Pas de repas » quand il y a une activité
   const repas = () => {
     const avecActivite = (C.date.activites || []).length > 0;
     const R = C.date.repas.length ? C.date.repas : [{ icone: '✨', nom: 'Surprise' }];
+    const tuiles = R.map(r => `<button type="button" data-r="${echappe(r.nom)}" aria-pressed="${!choix.sansRepas && r.nom === choix.repas}"><span aria-hidden="true">${echappe(r.icone)}</span>${echappe(r.nom)}</button>`).join('')
+      + (avecActivite ? `<button type="button" data-r="" class="sans" aria-pressed="${choix.sansRepas}"><span aria-hidden="true">🙅‍♀️</span>Pas de repas</button>` : '');
     scene(`<div style="width:100%;max-width:420px"><h2>On mange quoi ?</h2><p style="color:var(--doux);margin:0 0 18px">Choisis, je m'occupe du reste.</p>
-      <div class="repas" role="group" aria-label="Choix du repas">${R.map(r => `<button type="button" data-r="${echappe(r.nom)}" aria-pressed="${r.nom === choix.repas}"><span aria-hidden="true">${echappe(r.icone)}</span>${echappe(r.nom)}</button>`).join('')}</div>
+      <div class="repas" role="group" aria-label="Choix du repas">${tuiles}</div>
       <p class="erreur" id="d-err" role="alert"></p>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:8px"><button class="lien" id="d-retour">← Retour</button><button class="btn" id="d-suite">C'est un date !</button></div>
-      ${avecActivite ? '<button class="lien" id="d-sans" style="margin-top:6px">Pas besoin de manger cette fois</button>' : ''}</div>`);
-    $('.repas').onclick = (e) => { const b = e.target.closest('[data-r]'); if (!b) return; choix.repas = b.dataset.r; $$('.repas button').forEach(x => x.setAttribute('aria-pressed', x === b)); pluieDeCoeurs(b, 6); $('#d-err').textContent = ''; };
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:8px"><button class="lien" id="d-retour">← Retour</button><button class="btn" id="d-suite">${choix.id ? 'Enregistrer' : "C'est un date !"}</button></div></div>`);
+    $('.repas').onclick = (e) => { const b = e.target.closest('[data-r]'); if (!b) return; choix.repas = b.dataset.r; choix.sansRepas = !b.dataset.r; $$('.repas button').forEach(x => x.setAttribute('aria-pressed', x === b)); pluieDeCoeurs(b, 6); $('#d-err').textContent = ''; };
     $('#d-retour').onclick = avecActivite ? activite : quand;
-    if ($('#d-sans')) $('#d-sans').onclick = () => { choix.repas = ''; billet(false); };
-    $('#d-suite').onclick = () => { if (!choix.repas) { $('#d-err').textContent = 'Choisis ce qui te fait envie 🍽️'; return; } billet(false); };
+    $('#d-suite').onclick = () => { if (!choix.repas && !choix.sansRepas) { $('#d-err').textContent = 'Choisis ce qui te fait envie 🍽️'; return; } enregistrer(); };
   };
   const jourLong = (j) => new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const heureLisible = (h) => h ? h.replace(':', ' h ').replace(' h 00', ' h') : '';
-  // Ajouter le date à son agenda : Google Agenda (Android, ordinateur) ou fichier .ics (Calendrier de l'iPhone)
-  const agenda = (quoi) => {
-    const [h, m] = (choix.heure || '19:00').split(':').map(Number), [a, mo, j] = choix.jour.split('-').map(Number);
+  // Le date dans son agenda : Calendrier de l'iPhone (.ics) ou Google Agenda (Android, ordinateur)
+  const lienAgenda = (d) => {
+    const [h, m] = (d.heure || '19:00').split(':').map(Number), [a, mo, j] = d.jour.split('-').map(Number);
     const debut = Date.UTC(a, mo - 1, j, h + 10, m), f = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); // Tahiti = UTC-10
-    const google = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: `Date avec ${C.moi || 'toi'} 💗`,
-      dates: `${f(debut)}/${f(debut + 3 * 36e5)}`, details: quoi ? `Au programme : ${quoi} 💗` : 'Notre date 💗', ctz: 'Pacific/Tahiti' });
-    const ics = '/api/charlize/agenda.ics?' + new URLSearchParams({ jour: choix.jour, heure: choix.heure || '19:00', activite: choix.activite || '', repas: choix.repas || '' });
-    const lien = (u, t, cls) => `<a class="${cls}" href="${u}" ${u === google ? 'target="_blank" rel="noopener"' : ''}>${t}</a>`;
-    return IOS ? lien(ics, 'Ajouter à mon calendrier 📅', 'btn clair') + lien(google, 'ou dans Google Agenda', 'lien centre-lien')
-      : lien(google, 'Ajouter à mon agenda 📅', 'btn clair') + lien(ics, 'ou un autre agenda (.ics)', 'lien centre-lien');
+    if (IOS) return '/api/charlize/agenda.ics?' + new URLSearchParams({ jour: d.jour, heure: d.heure || '19:00', activite: d.activite || '', repas: d.repas || '' });
+    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: `Date avec ${C.moi || 'toi'} 💗`,
+      dates: `${f(debut)}/${f(debut + 3 * 36e5)}`, details: quoiDe(d) ? `Au programme : ${quoiDe(d)} 💗` : 'Notre date 💗', ctz: 'Pacific/Tahiti' });
   };
-  const billet = async (dejaEnvoye) => {
-    if (!dejaEnvoye) confettis(200);
-    const quoi = [choix.activite, choix.repas].filter(Boolean).join(' + ');
-    const plan = `C'est un date ! ${jourLong(choix.jour)} à ${heureLisible(choix.heure)}${quoi ? ', ' + quoi : ''}. Tu passes me chercher ? ❤️`;
+  // Enregistre (nouveau ou modifié), puis montre le billet
+  const enregistrer = async () => {
+    const neuf = !choix.id, d = { id: choix.id, jour: choix.jour, heure: choix.heure, activite: choix.activite, repas: choix.sansRepas ? '' : choix.repas };
+    const b = $('#d-suite'); if (b) { b.disabled = true; b.textContent = 'Un instant…'; }
+    let message = '';
+    if (APERCU) message = 'Aperçu : rien n’a été envoyé.';
+    else {
+      try {
+        const r = await fetch('/api/charlize/reponse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+        const x = await r.json();
+        if (!r.ok) throw new Error(x.erreur || 'oups');
+        C.dates = x.dates; d.id = x.date.id;
+        message = neuf ? `${C.moi || 'Il'} a reçu ta réponse 💌` : 'Date modifié ✓';
+      } catch (e) {
+        if (b) { b.disabled = false; b.textContent = 'Réessayer'; }
+        $('#d-err').textContent = e.message && e.message !== 'oups' ? e.message : 'Pas de réseau… réessaie dans un instant'; return;
+      }
+    }
+    billet(d, { fete: neuf, message });
+  };
+  // Le billet : clair, avec un seul bouton d'envoi qui ouvre un petit menu
+  const billet = (d, { fete = false, message = '' } = {}) => {
+    if (fete) confettis(200);
+    const quoi = quoiDe(d);
+    const plan = `C'est un date ! ${jourLong(d.jour)} à ${heureLisible(d.heure)}${quoi ? ', ' + quoi : ''}. Tu passes me chercher ? ❤️`;
     const num = (C.date.numero || '').replace(/[^\d+]/g, '');
+    const options = [
+      num && C.date.whatsapp ? `<a href="https://wa.me/${num.replace('+', '')}?text=${encodeURIComponent(plan)}" target="_blank" rel="noopener"><span aria-hidden="true">💬</span>WhatsApp</a>` : '',
+      num ? `<a href="sms:${num}${IOS ? '&' : '?'}body=${encodeURIComponent(plan)}"><span aria-hidden="true">✉️</span>SMS</a>` : '',
+      `<button type="button" id="copier"><span aria-hidden="true">📋</span>Copier le plan</button>`
+    ].join('');
     scene(`<div style="display:grid;justify-items:center;width:100%">
       <div class="billet"><div class="haut"><small>ENTRÉE POUR DEUX</small><h3>C'est un date !</h3></div>
-        <div class="infos"><div><small>QUAND</small><b>${echappe(jourLong(choix.jour))}</b></div><div><small>À</small><b>${echappe(heureLisible(choix.heure))}</b></div>
-        ${choix.activite ? `<div><small>ON FAIT</small><b>${echappe(choix.activite)}</b></div>` : ''}${choix.repas ? `<div><small>ON MANGE</small><b>${echappe(choix.repas)}</b></div>` : ''}<div><small>AVEC</small><b>${echappe(C.moi || 'moi')}</b></div></div>
+        <div class="infos"><div><small>QUAND</small><b>${echappe(jourLong(d.jour))}</b></div><div><small>À</small><b>${echappe(heureLisible(d.heure))}</b></div>
+        ${d.activite ? `<div><small>ON FAIT</small><b>${echappe(d.activite)}</b></div>` : ''}${d.repas ? `<div><small>ON MANGE</small><b>${echappe(d.repas)}</b></div>` : ''}<div><small>AVEC</small><b>${echappe(C.moi || 'moi')}</b></div></div>
         <div class="bas">Sois prête, je passe te chercher 🚗</div></div>
       <div class="envoyer">
-        ${num && C.date.whatsapp ? `<a class="btn" href="https://wa.me/${num.replace('+', '')}?text=${encodeURIComponent(plan)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>` : ''}
-        ${num ? `<a class="btn ${C.date.whatsapp ? 'clair' : ''}" href="sms:${num}${IOS ? '&' : '?'}body=${encodeURIComponent(plan)}">Envoyer par SMS</a>` : ''}
-        ${agenda(quoi)}
-        <button class="btn clair" id="copier">Copier le plan</button>
-        <p class="note-recue" id="recue" aria-live="polite"></p>
-        <button class="lien" id="changer">Changer d'avis</button>
+        <button class="btn" id="envoyer" aria-expanded="false" aria-controls="menu-envoi">💌 Envoyer à ${echappe(C.moi || 'moi')}</button>
+        <div class="menu-envoi" id="menu-envoi" hidden>${options}</div>
+        <div class="deux">
+          <a class="btn clair" href="${lienAgenda(d)}" ${IOS ? '' : 'target="_blank" rel="noopener"'}>📅 Agenda</a>
+          ${d.id || APERCU ? '<button class="btn clair" id="modifier">✏️ Modifier</button>' : ''}
+        </div>
+        <p class="note-recue" id="recue" aria-live="polite">${echappe(message)}</p>
+        ${mesDates().length ? `<button class="lien centre-lien" id="vers-liste">Tous nos dates →</button>` : ''}
       </div></div>`);
+    $('#envoyer').onclick = () => {
+      const m = $('#menu-envoi'), ouvert = m.hidden;
+      m.hidden = !ouvert; $('#envoyer').setAttribute('aria-expanded', ouvert);
+      if (ouvert && !RM) m.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+    };
     $('#copier').onclick = async () => { try { await navigator.clipboard.writeText(plan); $('#recue').textContent = 'Copié ! Colle-le dans ton message 💬'; } catch { $('#recue').textContent = plan; } };
-    $('#changer').onclick = () => { reponseEnvoyee = false; quand(); };
-    if (APERCU) $('#recue').textContent = 'Aperçu : rien n’a été envoyé, sa réponse est intacte.';
-    else if (!dejaEnvoye && !reponseEnvoyee) {
-      reponseEnvoyee = true;
-      try {
-        const r = await fetch('/api/charlize/reponse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(choix) });
-        if (r.ok) { C.reponse = { ...choix }; $('#recue').textContent = `${C.moi || 'Il'} a déjà reçu ta réponse 💌`; }
-      } catch {}
-    } else if (dejaEnvoye) $('#recue').textContent = `${C.moi || 'Il'} a bien reçu ta réponse 💌`;
+    if ($('#modifier')) $('#modifier').onclick = () => modifier(d);
+    if ($('#vers-liste')) $('#vers-liste').onclick = nosDates;
+  };
+  const annuler = async () => {
+    if (!choix.id || !confirm('Annuler ce date ?')) return;
+    try {
+      const r = await fetch('/api/charlize/supprimer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: choix.id }) });
+      if (r.ok) { C.dates = (await r.json()).dates; viderChoix(); mesDates().length ? nosDates() : demander(); }
+    } catch { $('#d-err').textContent = 'Pas de réseau… réessaie dans un instant'; }
+  };
+  // Tous nos dates : à venir (avec le compte à rebours) et souvenirs
+  const rebours = (d) => {
+    const ms = debutDate(d) - Date.now();
+    if (ms <= 0) return 'Aujourd’hui !';
+    const j = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5);
+    return j ? `J-${j}` : `Dans ${h} h`;
+  };
+  const nosDates = () => {
+    const l = mesDates(), venir = l.filter(aVenir), passes = l.filter(d => !aVenir(d)).reverse();
+    const carte = (d, passe) => `<button type="button" class="carte-mini ${passe ? 'passe' : ''}" data-id="${d.id}">
+        <span class="quand"><b>${echappe(jourLong(d.jour))}</b><small>${echappe(heureLisible(d.heure))}${quoiDe(d) ? ' · ' + echappe(quoiDe(d)) : ''}</small></span>
+        <span class="compte">${passe ? '♥' : rebours(d)}</span></button>`;
+    scene(`<div style="width:100%;max-width:440px;text-align:left">
+      <h2 style="text-align:center">Nos dates</h2>
+      <p style="color:var(--doux);margin:0 0 18px;text-align:center">${venir.length ? 'Touche un date pour voir le billet ou le modifier.' : 'Aucun date prévu… on en organise un ?'}</p>
+      <button class="btn" id="d-nouveau" style="width:100%;margin-bottom:18px">+ Planifier un nouveau date</button>
+      ${venir.length ? `<div class="liste-dates">${venir.map(d => carte(d, false)).join('')}</div>` : ''}
+      ${passes.length ? `<h3 class="souvenirs">Nos souvenirs</h3><div class="liste-dates">${passes.map(d => carte(d, true)).join('')}</div>` : ''}
+    </div>`);
+    $('#d-nouveau').onclick = nouveau;
+    $('#scene-date').querySelectorAll('.carte-mini').forEach(b => b.onclick = () => billet(l.find(d => d.id === b.dataset.id)));
   };
 
   /* ================= Retour : elle rouvre le lien ================= */
@@ -640,22 +717,22 @@
   const ecranRetour = () => {
     montrer('s-retour');
     $('#t-retour').textContent = `Re-coucou${C.surnom ? ' ' + C.surnom : ''} 💗`;
-    const r = C.reponse;
-    if (r && r.jour) {
-      const cible = new Date(`${r.jour}T${(r.heure || '19:00').padStart(5, '0')}`);
-      const tic = () => {
-        const ms = cible - Date.now();
-        if (ms <= 0) { $('#retour-date').innerHTML = `<div class="rebours"><span class="main" style="font-size:1.5rem">Notre date</span><b>C'est le grand jour !</b></div>`; return clearInterval(reboursMinuteur); }
-        const j = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
-        $('#retour-date').innerHTML = `<div class="rebours"><span class="main" style="font-size:1.5rem">Notre date, ${echappe(jourLong(r.jour))}</span><b>${j ? `J-${j}` : `${h} h ${m} min`}</b><span>${j ? `et ${h} h ${m} min` : 'tiens-toi prête'}</span></div>`;
-      };
-      tic(); clearInterval(reboursMinuteur); reboursMinuteur = setInterval(tic, 30000);
-    } else $('#retour-date').innerHTML = '<p style="color:var(--doux);margin:6px 0 18px">Tu peux tout revivre, ou aller directement à une étape.</p>';
-    $('#chemins').innerHTML = [['histoire', 'Notre histoire'], ['quiz', 'Le quiz'], ['lettre', 'Ta lettre'], ['date', r && r.jour ? 'Notre billet' : 'Le date']]
+    const tic = () => {
+      const r = prochain();
+      if (!r) { $('#retour-date').innerHTML = '<p style="color:var(--doux);margin:6px 0 18px">Tu peux tout revivre, ou organiser notre prochain date.</p>'; return clearInterval(reboursMinuteur); }
+      const ms = debutDate(r) - Date.now();
+      if (ms <= 0) { $('#retour-date').innerHTML = `<div class="rebours"><span class="main" style="font-size:1.5rem">Notre date</span><b>C'est maintenant !</b></div>`; return; }
+      const j = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+      $('#retour-date').innerHTML = `<div class="rebours"><span class="main" style="font-size:1.5rem">Notre prochain date, ${echappe(jourLong(r.jour))}</span><b>${j ? `J-${j}` : `${h} h ${m} min`}</b><span>${j ? `et ${h} h ${m} min` : 'tiens-toi prête'}</span></div>`;
+    };
+    tic(); clearInterval(reboursMinuteur); reboursMinuteur = setInterval(tic, 30000);
+    $('#vers-dates').textContent = mesDates().length ? '📅 Nos dates' : '📅 Organiser un date';
+    $('#chemins').innerHTML = [['histoire', 'Notre histoire'], ['quiz', 'Le quiz'], ['lettre', 'Ta lettre']]
       .map(([e, l]) => `<button type="button" data-aller="${e}">${l}</button>`).join('');
   };
   $('#chemins').addEventListener('click', (e) => { const b = e.target.closest('[data-aller]'); if (!b) return; debloquerAudio(); lancerMusique(); ETAPES.forEach(x => vues.add(x)); aller(b.dataset.aller); });
   $('#revivre').addEventListener('click', () => { debloquerAudio(); spectacle(); });
+  $('#vers-dates').addEventListener('click', () => { ETAPES.forEach(x => vues.add(x)); aller('date'); });
 
   /* ================= Le grand moment ================= */
   const precharger = () => Promise.race([Promise.all([...C.polaroids.map(p => p.photo), ...C.frise.map(f => f.photo)].filter(Boolean).map(chargerImage)), attendre(6000)]);
@@ -680,7 +757,12 @@
   if (APERCU) $('#bandeau-apercu').hidden = false;
   (async () => {
     try {
-      if (await charger() && !APERCU) { preparerTout(); return ecranRetour(); }
+      if (await charger() && !APERCU) {
+        preparerTout();
+        // landrypf.com/charlize#dates : directement à la liste de nos dates
+        if (location.hash === '#dates') { ETAPES.forEach(x => vues.add(x)); montrer('s-date'); majProgres('date'); return entrerDate(); }
+        return ecranRetour();
+      }
     } catch {}
     preparerClavier(); montrer('s-code');
   })();
