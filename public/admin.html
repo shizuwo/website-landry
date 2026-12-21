@@ -194,6 +194,14 @@
   .poignee { flex: none; width: 28px; height: 40px; display: grid; place-items: center; color: #A89E92; cursor: grab; touch-action: none; border-radius: 8px; font-size: 1.1rem; user-select: none; -webkit-user-select: none; }
   .poignee:active { cursor: grabbing; }
   .carte.glisse { z-index: 5; box-shadow: 0 14px 30px rgba(0,0,0,.2); opacity: .95; }
+  .prefixe.suffixe span { flex: none; padding: 0 .75rem 0 .1rem; }
+  .prefixe.suffixe input { flex: 1; width: auto; min-width: 0; padding-left: .75rem; padding-right: 0; text-align: right; }
+  .courrier { cursor: pointer; }
+  .courrier .extrait { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
+  .courrier.non-lu .titre { font-weight: 800; }
+  #fen-courrier { width: min(760px, 96vw); }
+  #courrier-cadre { display: block; width: 100%; height: min(50vh, 560px); border: 1px solid var(--trait); border-radius: 10px; background: #fff; }
+  .alerte-mail { background: #FFF4E5; color: #7A4B00; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; overflow-wrap: anywhere; }
   .trous { all: unset; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; font-size: 1.3rem; color: #5A524A; }
   .trous:hover { background: #F0EBE4; }
   .trous:focus-visible { outline: 3px solid var(--rouge); }
@@ -689,6 +697,42 @@
       <div class="liste" id="liste-courts"></div>
     </section>
 
+    <section data-onglet="outils" data-nom="Adresses mail" id="s-mails">
+      <h2>Adresses mail jetables</h2>
+      <p class="aide">Une adresse @landrypf.com différente pour chaque site où tu t'inscris. Si l'une reçoit du spam, coupe-la : tu sauras qui a laissé fuiter ton adresse. Pour un code de confirmation, l'adresse express s'autodétruit au bout de 24 h et ses mails arrivent ici, pas dans ta messagerie.</p>
+      <p class="alerte-mail" id="mail-alerte" role="status" hidden></p>
+      <div class="ligne" style="margin:0 0 12px">
+        <button type="button" id="mail-express">⚡ Adresse express (24 h)</button>
+        <button class="gris" type="button" data-ouvre="form-alias">+ Créer une adresse</button>
+      </div>
+      <form id="form-alias" class="boite" novalidate hidden style="margin-bottom:12px">
+        <div class="grille deux">
+          <label>Adresse<span class="prefixe suffixe"><input name="nom" maxlength="64" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="amazon" required><span>@landrypf.com</span></span></label>
+          <label>Pour quoi ? (facultatif)<input name="note" maxlength="60" placeholder="Amazon, le club de plongée…"></label>
+          <label>Ses mails vont…<select name="livraison"><option value="transfert">dans ma messagerie habituelle</option><option value="boite">seulement dans la boîte de l'admin</option></select></label>
+          <label>Autodestruction<select name="duree"><option value="0">Jamais</option><option value="1">Dans 1 heure</option><option value="24">Dans 24 heures</option><option value="168">Dans 7 jours</option><option value="720">Dans 30 jours</option></select></label>
+        </div>
+        <div class="ligne"><button>Créer et copier</button><button type="button" class="gris" id="alias-hasard">Nom au hasard</button><button type="button" class="gris" data-ferme="form-alias">Annuler</button></div>
+        <p class="erreur" id="err-alias" role="alert"></p>
+      </form>
+      <h3>Boîte de réception <span class="badge" id="mail-non-lus" hidden></span></h3>
+      <div class="liste" id="liste-courriers"></div>
+      <div class="ligne" style="margin:6px 0 0"><button type="button" class="petit gris" id="mail-tout-lu" hidden>Tout marquer comme lu</button></div>
+      <h3>Mes adresses</h3>
+      <input type="search" id="alias-chercher" placeholder="Chercher une adresse ou une note…" aria-label="Chercher une adresse" hidden style="margin-bottom:8px">
+      <div class="liste" id="liste-alias"></div>
+      <details class="boite options" style="margin-top:14px"><summary><strong>Réglages</strong></summary>
+        <form id="form-mail-reglages" novalidate style="margin-top:10px">
+          <label>Transférer vers<input name="vers" type="email" inputmode="email" autocomplete="email" placeholder="toi@gmail.com"></label>
+          <p class="aide" style="margin:.3rem 0 .6rem">Ta messagerie habituelle. Elle doit être « vérifiée » dans Cloudflare (Email Routing → Adresses de destination).</p>
+          <label class="interrupteur"><span>Accepter les adresses inventées<small>Activé : n'importe quel nom@landrypf.com marche tout de suite (pratique au comptoir) et apparaît ici au premier mail. Désactivé : seules les adresses créées ici marchent.</small></span><span class="bascule"><input type="checkbox" name="ouvert"><span></span></span></label>
+          <p class="aide" style="margin:.5rem 0">Les mails de la boîte de l'admin sont gardés 30 jours. Une adresse autodétruite refuse ses mails, puis disparaît 7 jours plus tard avec eux.</p>
+          <div class="ligne"><button>Enregistrer</button></div>
+          <p class="erreur" id="err-mail-reglages" role="alert"></p>
+        </form>
+      </details>
+    </section>
+
     <section data-onglet="outils" data-nom="Convertir" id="s-convertir">
       <h2>Convertisseur</h2>
       <p class="aide">Vidéo → son, compresser, convertir, couper, GIF, photos en lot. Tout se fait sur ton appareil. <a href="/convertir.html" target="_blank" rel="noopener">Ouvrir en grand</a></p>
@@ -896,6 +940,19 @@
   <label class="zoom">Zoom<input type="range" id="cadre-zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom"></label>
   <div class="ligne"><button type="button" id="cadre-ok">Enregistrer</button><button type="button" class="gris" id="cadre-zero">Photo entière</button><button type="button" class="gris" id="cadre-annuler">Annuler</button></div>
   <p class="erreur" id="err-cadre" role="alert"></p>
+</dialog>
+
+<dialog id="fen-courrier" aria-labelledby="courrier-sujet">
+  <h3 id="courrier-sujet"></h3>
+  <p class="aide" id="courrier-infos" style="margin:-.3rem 0 .6rem;overflow-wrap:anywhere"></p>
+  <iframe id="courrier-cadre" title="Contenu du mail" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+  <p class="aide" id="courrier-pieces" style="margin:.5rem 0 0;overflow-wrap:anywhere"></p>
+  <div class="ligne" style="justify-content:flex-end;flex-wrap:wrap">
+    <button class="petit gris" type="button" id="courrier-images" hidden>Afficher les images</button>
+    <button class="petit gris" type="button" id="courrier-eml">Télécharger (.eml)</button>
+    <button class="petit gris" type="button" id="courrier-suppr">Supprimer</button>
+    <button type="button" id="courrier-fermer">Fermer</button>
+  </div>
 </dialog>
 
 <dialog id="fen-stats" aria-labelledby="stats-titre" style="width:min(560px,94vw)">
@@ -1953,6 +2010,92 @@
     if (x && confirm('Supprimer définitivement ? Ce sera impossible à annuler.')) { const [t, id] = x.dataset.effacer.split(':'); if (await action({ action: t + '_effacer', id })) toast('Supprimé définitivement'); }
   });
 
+  // ----- Adresses mail jetables et boîte de réception -----
+  const DOMAINE_MAIL = 'landrypf.com';
+  const dansDuree = (t) => { const m = Math.round((t - Date.now()) / 6e4); return m < 60 ? `dans ${Math.max(1, m)} min` : m < 48 * 60 ? `dans ${Math.round(m / 60)} h` : 'le ' + dateFr(t); };
+  const nomHasard = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => a[b % a.length]).join(''); };
+  const afficherMails = () => {
+    const M = D.mail || { alias: [], courriers: [], vers: '', ouvert: true }, now = Date.now();
+    const fr = $('#form-mail-reglages');
+    if (!fr.contains(document.activeElement)) { fr.vers.value = M.vers; fr.ouvert.checked = M.ouvert; }
+    const alerte = M.erreur
+      ? `⚠️ Le ${dateFr(M.erreur.quand)}, un mail pour ${echappe(M.erreur.adresse)} n'a pas pu être livré (${echappe(M.erreur.message)}). L'expéditeur va réessayer : vérifie les réglages en bas de la page.`
+      : (!M.vers && M.alias.some(a => a.livraison === 'transfert' && a.actif)) ? "⚠️ Règle l'adresse de transfert (Réglages, en bas), sinon les mails à transférer ne peuvent pas partir." : '';
+    $('#mail-alerte').innerHTML = alerte; $('#mail-alerte').hidden = !alerte;
+    const nonLus = M.courriers.filter(c => !c.lu).length;
+    $('#mail-non-lus').textContent = nonLus ? `${nonLus} non lu${nonLus > 1 ? 's' : ''}` : ''; $('#mail-non-lus').hidden = !nonLus; $('#mail-tout-lu').hidden = !nonLus;
+    $('#liste-courriers').innerHTML = M.courriers.length ? M.courriers.map(c => `<div class="carte courrier${c.lu ? '' : ' non-lu'}" data-courrier="${echappe(c.id)}" role="button" tabindex="0"><div class="ico">${ico('email')}</div>
+      <div class="corps"><div class="titre">${echappe(c.sujet || '(sans objet)')}</div><small>${echappe(c.de || 'Expéditeur inconnu')} · pour ${echappe(c.alias)}@… · ${dateFr(c.recu)}</small>
+      <small class="extrait">${echappe(c.extrait)}</small>${c.pieces ? `<span class="badge">📎 ${c.pieces}</span>` : ''}</div>${trous('courrier', c.id)}</div>`).join('')
+      : "<p class=\"vide\">Aucun mail. Ceux des adresses réglées sur « boîte de l'admin » arrivent ici.</p>";
+    const q = $('#alias-chercher').value.trim().toLowerCase();
+    $('#alias-chercher').hidden = M.alias.length < 6 && !q;
+    const liste = M.alias.filter(a => !q || `${a.nom} ${a.note}`.toLowerCase().includes(q));
+    $('#liste-alias').innerHTML = liste.length ? liste.map(a => {
+      const fini = a.expire && a.expire <= now;
+      const badges = [a.livraison === 'boite' ? "📥 boîte de l'admin" : '↪️ transférée', !a.actif && '⛔ coupée', a.expire && (fini ? 'autodétruite' : '⏳ ' + dansDuree(a.expire)),
+        a.auto && 'inventée', a.bloques && `${nb(a.bloques)} refusé${a.bloques > 1 ? 's' : ''}`].filter(Boolean);
+      return `<div class="carte${!a.actif || fini ? ' eteint' : ''}"><div class="ico">${ico('email')}</div>
+        <div class="corps"><div class="titre">${echappe(a.nom)}@${DOMAINE_MAIL}</div><small>${echappe(a.note || ((a.auto ? 'Inventée' : 'Créée') + ' le ' + dateFr(a.cree)))}${a.dernier ? ' · dernier mail le ' + dateFr(a.dernier) : ''}</small>${badges.map(b => `<span class="badge">${b}</span>`).join('')}</div>
+        <span class="chiffre">${pluriel(a.recus, 'mail')}</span>${trous('alias', a.nom)}</div>`;
+    }).join('') : `<p class="vide">${q ? 'Aucune adresse ne correspond.' : "Aucune adresse pour l'instant."}</p>`;
+  };
+  const fAlias = $('#form-alias');
+  fAlias.nom.addEventListener('input', () => { fAlias.nom.value = fAlias.nom.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9._-]/g, ''); });
+  $('#alias-hasard').addEventListener('click', () => { fAlias.nom.value = nomHasard(); });
+  fAlias.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nom = fAlias.nom.value.trim();
+    if (await action({ action: 'alias_creer', nom, note: fAlias.note.value.trim(), livraison: fAlias.livraison.value, duree: +fAlias.duree.value }, $('#err-alias'))) { fermerForm('form-alias'); copier(`${nom}@${DOMAINE_MAIL}`); }
+  });
+  $('#mail-express').addEventListener('click', async () => {
+    const nom = nomHasard();
+    if (await action({ action: 'alias_creer', nom, note: 'Adresse express', livraison: 'boite', duree: 24 })) copier(`${nom}@${DOMAINE_MAIL}`);
+  });
+  $('#form-mail-reglages').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target;
+    if (await action({ action: 'alias_reglages', vers: f.vers.value.trim(), ouvert: f.ouvert.checked }, $('#err-mail-reglages'))) toast('Réglages enregistrés');
+  });
+  $('#alias-chercher').addEventListener('input', afficherMails);
+  $('#mail-tout-lu').addEventListener('click', async () => { if (await action({ action: 'courriers_lus' })) toast('Tout est marqué comme lu'); });
+  let courrierOuvert = null;
+  const ouvrirCourrier = async (id, images = false) => {
+    const c = ((D.mail && D.mail.courriers) || []).find(x => x.id === id); if (!c) return;
+    courrierOuvert = id;
+    $('#courrier-sujet').textContent = c.sujet || '(sans objet)';
+    $('#courrier-infos').textContent = `De ${c.de || 'expéditeur inconnu'} · pour ${c.alias}@${DOMAINE_MAIL} · ${dateFr(c.recu)}`;
+    $('#courrier-pieces').textContent = ''; $('#courrier-images').hidden = true;
+    if (!$('#fen-courrier').open) $('#fen-courrier').showModal();
+    const cadre = $('#courrier-cadre');
+    cadre.srcdoc = '<p style="font:15px system-ui;color:#666">Chargement…</p>';
+    try {
+      const r = await fetch('/api/admin/courrier?' + new URLSearchParams({ id }), { headers: { 'x-cle': cle } }); if (!r.ok) throw new Error();
+      const m = await r.json();
+      // Le mail s'affiche dans un cadre isolé : pas de scripts, et pas d'images distantes (pisteurs) tant qu'on ne les demande pas
+      const html = m.html ? m.html.replace(/<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]*>/gi, '')
+        : `<pre style="white-space:pre-wrap;font:inherit;margin:0">${echappe(m.texte || '').replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}">${u}</a>`)}</pre>`;
+      const csp = images ? "default-src 'none'; img-src * data: cid:; style-src 'unsafe-inline' *; font-src *" : "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
+      cadre.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank">`
+        + `<style>body{font:15px/1.5 system-ui,sans-serif;margin:12px;color:#222;overflow-wrap:anywhere}img{max-width:100%;height:auto}${images ? '' : 'img[src^="http"],img[src^="//"]{visibility:hidden}'}</style></head><body>${html}</body></html>`;
+      $('#courrier-images').hidden = images || !m.html || !/<img|url\(/i.test(m.html);
+      $('#courrier-pieces').textContent = (m.pieces || []).length ? '📎 ' + m.pieces.map(x => `${x.nom} (${Math.max(1, Math.round(x.taille / 1024))} Ko)`).join(', ') + ' : dans le mail complet (.eml)' : '';
+      if (!c.lu) { c.lu = 1; afficherMails(); }
+    } catch { cadre.srcdoc = '<p style="font:15px system-ui;color:#B3212E">Impossible d\'ouvrir ce mail.</p>'; }
+  };
+  const telechargerCourrier = async (id) => {
+    try {
+      const r = await fetch('/api/admin/courrier.eml?' + new URLSearchParams({ id }), { headers: { 'x-cle': cle } }); if (!r.ok) throw new Error();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `mail-${id}.eml`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch { toast('Téléchargement impossible, réessaie.'); }
+  };
+  $('#liste-courriers').addEventListener('click', (e) => { if (e.target.closest('.trous')) return; const c = e.target.closest('[data-courrier]'); if (c) ouvrirCourrier(c.dataset.courrier); });
+  $('#liste-courriers').addEventListener('keydown', (e) => { const c = e.target.closest('[data-courrier]'); if (c && e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ouvrirCourrier(c.dataset.courrier); } });
+  $('#courrier-images').addEventListener('click', () => ouvrirCourrier(courrierOuvert, true));
+  $('#courrier-eml').addEventListener('click', () => telechargerCourrier(courrierOuvert));
+  $('#courrier-suppr').addEventListener('click', async () => { if (await action({ action: 'courrier_supprimer', id: courrierOuvert })) { $('#fen-courrier').close(); toast('Mail supprimé'); } });
+  $('#courrier-fermer').addEventListener('click', () => $('#fen-courrier').close());
+
   // ----- Liens courts (avec options avancées et statistiques) -----
   const afficherCourts = () => {
     const now = Date.now();
@@ -2114,6 +2257,20 @@
       i > 0 && { l: 'Monter', f: () => deplacerDansListe(D.liens, l.id, -1, 'liens') },
       i < D.liens.length - 1 && { l: 'Descendre', f: () => deplacerDansListe(D.liens, l.id, 1, 'liens') },
       { l: 'Supprimer', danger: true, f: () => supprimer({ action: 'lien_supprimer', id: l.id }, el, 'Lien') }]; },
+    alias: (nom) => { const a = D.mail.alias.find(x => x.nom === nom), adr = `${nom}@${DOMAINE_MAIL}`; return [
+      { l: "Copier l'adresse", f: () => copier(adr) },
+      { l: 'Modifier la note', f: async () => { const n = prompt(`Note pour ${adr} (ex. Amazon) :`, a.note || ''); if (n !== null && await action({ action: 'alias_modifier', nom, note: n })) toast('Note enregistrée'); } },
+      { l: a.actif ? 'Couper (refuser ses mails)' : 'Réactiver', f: async () => { if (await action({ action: 'alias_modifier', nom, actif: !a.actif })) toast(a.actif ? 'Adresse coupée : ses mails seront refusés' : 'Adresse réactivée'); } },
+      { l: a.livraison === 'boite' ? 'Transférer vers ma messagerie' : "Garder dans la boîte de l'admin", f: async () => { if (await action({ action: 'alias_modifier', nom, livraison: a.livraison === 'boite' ? 'transfert' : 'boite' })) toast(a.livraison === 'boite' ? 'Ses mails seront transférés' : "Ses mails resteront dans la boîte de l'admin"); } },
+      { l: 'Autodestruction dans 24 h', f: async () => { if (await action({ action: 'alias_modifier', nom, duree: 24, actif: true })) toast('Elle s\'autodétruira dans 24 h'); } },
+      a.expire && { l: "Ne plus s'autodétruire", f: async () => { if (await action({ action: 'alias_modifier', nom, duree: 0, actif: true })) toast('Autodestruction annulée'); } },
+      { l: 'Supprimer', danger: true, f: async () => {
+        const msg = `Supprimer ${adr}${a.livraison === 'boite' ? ' et ses mails' : ''} ?` + (D.mail.ouvert ? "\n\nLes adresses inventées sont acceptées : si quelqu'un y écrit encore, elle reviendra. Pour la bloquer, coupe-la plutôt." : '');
+        if (confirm(msg) && await action({ action: 'alias_supprimer', nom })) toast('Adresse supprimée'); } }]; },
+    courrier: (id) => [
+      { l: 'Ouvrir', f: () => ouvrirCourrier(id) },
+      { l: 'Télécharger (.eml)', f: () => telechargerCourrier(id) },
+      { l: 'Supprimer', danger: true, f: async () => { if (await action({ action: 'courrier_supprimer', id })) toast('Mail supprimé'); } }],
     court: (code, el) => [
       { l: 'Copier le lien', f: () => copier(`${SITE}/${code}`) },
       { l: 'Statistiques', f: () => montrerStatsCourt(code) },
@@ -2403,7 +2560,7 @@
     if (!fleg.contains(document.activeElement)) { fleg.nom.value = D.legal.nom; fleg.email.value = D.legal.email; }
     if (!$('#s-musique').contains(document.activeElement)) playlist = D.playlist.map(p => ({ ...p }));
     afficherTableau(); afficherVersion(); afficherStats(); afficherLiens(); afficherStatuts(); afficherPlaylist(); afficherBlocs();
-    afficherEmplacements(); afficherTextes(); afficherFichiers(); afficherMessages(); afficherCourts(); afficherTheme(); afficherTransferts(); afficherNotes(); afficherDemandes(); afficherCorbeille();
+    afficherEmplacements(); afficherTextes(); afficherFichiers(); afficherMessages(); afficherCourts(); afficherMails(); afficherTheme(); afficherTransferts(); afficherNotes(); afficherDemandes(); afficherCorbeille();
     afficherPlongees(); afficherScores(); afficherMenu(); afficherCharlize();
     fdispo.querySelector(`[value="${D.disposition || 'infos'}"]`).checked = true;
     $(`#form-palette [value="${D.palette || 'auto'}"]`).checked = true;
@@ -2442,6 +2599,8 @@
     });
     const ph = apres.fichiers.filter(f => f.type.startsWith('image/') && !f.galerie && !f.album && !f.vu_galerie).length - avant.fichiers.filter(f => f.type.startsWith('image/') && !f.galerie && !f.album && !f.vu_galerie).length;
     if (ph > 0) l.push(`🖼️ ${pluriel(ph, 'photo')} à valider`);
+    const mv = ids((avant.mail && avant.mail.courriers) || []);
+    ((apres.mail && apres.mail.courriers) || []).filter(x => !mv.has(x.id)).forEach(x => l.push(`📬 Mail pour ${x.alias} : ${x.sujet || '(sans objet)'}`));
     return l;
   };
   const rafraichir = async (force = false) => {
