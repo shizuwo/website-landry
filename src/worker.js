@@ -470,7 +470,9 @@ function normaliserCharlize(c) {
     frise: liste(c.frise, 12).map(f => ({ date: texteCourt(f.date, 40), titre: texteCourt(f.titre, 80), texte: texteCourt(f.texte, 300), photo: idFichier(f.photo) })),
     quiz, messageCache: texteCourt(c.messageCache, 400), lettre: texteCourt(c.lettre, 6000), signature: texteCourt(c.signature, 40),
     date: {
-      heures: liste(d.heures, 12).map(h => String(h)).filter(h => /^\d{1,2}:\d{2}$/.test(h)),
+      // Jusqu'à 48 heures (toute la journée à la demi-heure), dans l'ordre et sans doublon, pour le curseur
+      heures: [...new Set(liste(d.heures, 48).map(h => String(h).trim()).filter(h => /^\d{1,2}:\d{2}$/.test(h)))]
+        .sort((a, b) => { const m = (x) => +x.split(':')[0] * 60 + +x.split(':')[1]; return m(a) - m(b); }),
       repas: liste(d.repas, 9).map(r => ({ icone: texteCourt(r.icone, 8), nom: texteCourt(r.nom, 30) })).filter(r => r.nom),
       activites: liste(d.activites, 12).map(r => ({ icone: texteCourt(r.icone, 8), nom: texteCourt(r.nom, 40) })).filter(r => r.nom),
       numero: String(d.numero || '').replace(/[^\d+]/g, '').slice(0, 20), whatsapp: d.whatsapp !== false
