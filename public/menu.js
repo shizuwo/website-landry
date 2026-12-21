@@ -209,12 +209,18 @@
       }
     }
     const b = d && d.banniere; if (!b || !b.texte) return;
+    // Lien vers une page du site : même onglet, et rien à annoncer sur la page elle-même ni pendant le jeu
+    let cible = null; try { if (b.lien) cible = new URL(b.lien, location.href); } catch {}
+    const interne = cible && cible.origin === location.origin;
+    const ici = (u) => u.replace(/\/+$/, '') || '/';
+    if (interne && ici(cible.pathname) === ici(location.pathname)) return;
+    if (ici(location.pathname) === '/jeu') return;
     const cleB = 'banniere-fermee:' + b.texte;
     try { if (sessionStorage.getItem(cleB)) return; } catch {}
     const st = document.createElement('style'); st.textContent = cssB; document.head.appendChild(st);
     const el = document.createElement('div'); el.className = 'banniere'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Annonce');
     const txt = document.createElement(b.lien ? 'a' : 'span'); txt.className = 'txt'; txt.textContent = b.texte;
-    if (b.lien) { txt.href = b.lien; if (/^https?:/.test(b.lien)) { txt.target = '_blank'; txt.rel = 'noopener'; } }
+    if (b.lien) { txt.href = b.lien; if (cible && !interne) { txt.target = '_blank'; txt.rel = 'noopener'; } }
     const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', "Fermer l'annonce"); x.textContent = '✕';
     x.addEventListener('click', () => { el.remove(); try { sessionStorage.setItem(cleB, '1'); } catch {} });
     el.append(txt, x); document.body.appendChild(el);
