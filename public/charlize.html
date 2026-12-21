@@ -266,6 +266,36 @@
   .envoyer { display: grid; gap: 10px; width: 100%; max-width: 380px; margin-top: 18px; }
   .envoyer .btn { width: 100%; }
   .note-recue { min-height: 1.4em; color: var(--doux); font-size: .95rem; margin: 6px 0 0; }
+  /* Billet : un bouton d'envoi qui ouvre un menu, puis Agenda et Modifier côte à côte */
+  .menu-envoi { display: grid; gap: 6px; padding: 8px; border-radius: 20px; background: #fff; box-shadow: 0 14px 30px -16px rgba(109,7,24,.55), inset 0 0 0 1.5px #f1c5cf; }
+  .menu-envoi a, .menu-envoi button { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; border-radius: 14px; color: var(--nuit); font-weight: 600; text-decoration: none; text-align: left; }
+  .menu-envoi a:active, .menu-envoi button:active { background: var(--rose); }
+  .menu-envoi span { font-size: 1.3rem; }
+  .envoyer .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .envoyer .deux .btn:only-child { grid-column: 1 / -1; }
+  .envoyer .deux .btn { padding: 0 12px; text-decoration: none; }
+  /* L'heure au curseur */
+  .curseur-heure { padding: 10px 4px 0; text-align: center; }
+  .curseur-heure output { display: block; font: 800 2.4rem/1 Fraunces, serif; color: var(--rasp); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .curseur-heure input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--rasp); cursor: pointer; touch-action: pan-y; }
+  .curseur-heure .bornes { display: flex; justify-content: space-between; font-size: .85rem; color: var(--doux); }
+  .pied-date { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .lien.danger { color: #a3102b; }
+  .repas button.sans:not([aria-pressed=true]) { background: var(--creme); box-shadow: inset 0 0 0 1.5px #e7b3c0; border: 0; }
+  /* Nos dates */
+  .liste-dates { display: grid; gap: 10px; }
+  .carte-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 72px; padding: 12px 16px; border-radius: 20px; background: #fff; text-align: left;
+    box-shadow: 0 10px 24px -16px rgba(109,7,24,.55), inset 0 0 0 1.5px #f3cdd6; transition: transform .2s var(--ease); }
+  .carte-mini:active { transform: scale(.98); }
+  .carte-mini .quand { display: grid; gap: 2px; min-width: 0; }
+  .carte-mini b { display: block; font: 800 1.05rem Fraunces, serif; color: var(--nuit); }
+  .carte-mini b::first-letter { text-transform: uppercase; }
+  .carte-mini small { color: var(--doux); font-size: .88rem; }
+  .carte-mini .compte { flex: none; padding: 6px 12px; border-radius: 999px; background: var(--rasp); color: #fff; font-weight: 700; font-size: .9rem; }
+  .carte-mini.passe { opacity: .7; }
+  .carte-mini.passe .compte { background: var(--rose); color: var(--rasp); }
+  .souvenirs { font-size: 1.2rem; color: var(--nuit); margin: 24px 0 10px; }
+  .retour-actions { display: grid; gap: 10px; width: min(100%, 320px); margin: 0 auto; }
 
   /* ================= Retour (elle rouvre le lien) ================= */
   #s-retour { background: radial-gradient(100% 70% at 50% 25%, #fff 0%, var(--creme) 60%, #ffe3ea 100%); }
@@ -375,7 +405,7 @@
     <svg class="gros-coeur" aria-hidden="true"><use href="#coeur"/></svg>
     <h1 id="t-retour">Re-coucou</h1>
     <div id="retour-date"></div>
-    <button class="btn" id="revivre">Revivre la surprise</button>
+    <div class="retour-actions"><button class="btn" id="vers-dates">📅 Nos dates</button><button class="btn clair" id="revivre">✨ Revivre la surprise</button></div>
     <div class="chemins" id="chemins"></div>
   </div>
 </section>

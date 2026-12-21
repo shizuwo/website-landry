@@ -522,7 +522,7 @@ async function charlizeContenu(request, env) {
     polaroids: c.polaroids.map(p => ({ ...p, photo: photo(p.photo) })),
     frise: c.frise.map(f => ({ ...f, photo: photo(f.photo) })),
     musique: photo(c.musique),
-    reponse: lireJSON(await reglage(env, 'charlize_reponse'), null)
+    dates: await lireDates(env)
   }, { headers: { 'cache-control': 'private, no-store' } });
 }
 async function charlizeReponse(request, env, ctx) {
@@ -530,15 +530,40 @@ async function charlizeReponse(request, env, ctx) {
   if (!(await charlizeOuvert(request, env, c))) return erreur('verrouillé', 401);
   let b; try { b = await request.json(); } catch { return erreur('format'); }
   if (await tropTot(env, 'cr:' + await empreinte(request, env), 3000)) return erreur('Doucement…', 429);
-  const r = { jour: /^\d{4}-\d{2}-\d{2}$/.test(b.jour) ? b.jour : '', heure: /^\d{1,2}:\d{2}$/.test(b.heure) ? b.heure : '', activite: texteCourt(b.activite, 40), repas: texteCourt(b.repas, 30), quand: Date.now() };
+  const r = { jour: /^\d{4}-\d{2}-\d{2}$/.test(b.jour) ? b.jour : '', heure: /^\d{1,2}:\d{2}$/.test(b.heure) ? b.heure : '', activite: texteCourt(b.activite, 40), repas: texteCourt(b.repas, 30) };
   if (!r.jour) return erreur('Jour manquant.');
-  await ecrireReglage(env, 'charlize_reponse', JSON.stringify(r));
+  // Plusieurs dates : avec un id connu on modifie ce date, sinon on en ajoute un
+  const dates = await lireDates(env), i = b.id ? dates.findIndex(d => d.id === b.id) : -1;
+  let d;
+  if (i >= 0) { d = dates[i] = { ...dates[i], ...r, modifie: Date.now() }; }
+  else {
+    if (dates.length >= DATES_MAX) return erreur(`Déjà ${DATES_MAX} dates prévus, c'est le maximum.`);
+    d = { id: aleatoire(8), ...r, cree: Date.now() }; dates.push(d);
+  }
+  await ecrireDates(env, dates);
   const jour = new Date(r.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  // Toucher la notification ouvre Google Agenda avec le date déjà rempli
-  notifier(env, ctx, `💌 ${c.prenom || 'Elle'} a dit OUI !`, `C'est un date : ${jour} à ${r.heure.replace(':', ' h ')} · ${quoiDate(r) || 'surprise'}. Touche pour l'ajouter à ton agenda.`,
+  notifier(env, ctx, i >= 0 ? `✏️ ${c.prenom || 'Elle'} a modifié un date` : `💌 ${c.prenom || 'Elle'} a dit OUI !`, `${jour} à ${r.heure.replace(':', ' h ')} · ${quoiDate(r) || 'surprise'}.`,
     lienGoogleAgenda(r, `Date avec ${c.prenom || 'mon cœur'} 💗`));
-  return json({ ok: true });
+  return json({ ok: true, date: d, dates });
 }
+async function charlizeDateSupprimer(request, env) {
+  const c = await configCharlize(env);
+  if (!(await charlizeOuvert(request, env, c))) return erreur('verrouillé', 401);
+  let b; try { b = await request.json(); } catch { return erreur('format'); }
+  const dates = (await lireDates(env)).filter(d => d.id !== b.id);
+  await ecrireDates(env, dates);
+  return json({ ok: true, dates });
+}
+// Les dates prévus, triés par jour. Une ancienne réponse unique devient le premier date de la liste.
+const DATES_MAX = 30;
+const trierDates = (l) => l.sort((a, b) => (a.jour + (a.heure || '').padStart(5, '0')).localeCompare(b.jour + (b.heure || '').padStart(5, '0')));
+async function lireDates(env) {
+  const l = lireJSON(await reglage(env, 'charlize_dates'), null);
+  if (Array.isArray(l)) return trierDates(l);
+  const ancien = lireJSON(await reglage(env, 'charlize_reponse'), null);
+  return ancien && ancien.jour ? [{ id: 'premier1', jour: ancien.jour, heure: ancien.heure || '', activite: ancien.activite || '', repas: ancien.repas || '', cree: ancien.quand || Date.now() }] : [];
+}
+const ecrireDates = (env, l) => ecrireReglage(env, 'charlize_dates', JSON.stringify(trierDates(l).slice(0, DATES_MAX)));
 
 // ----- Agenda : le date en rendez-vous (Google Agenda ou fichier .ics pour l'iPhone) -----
 // Tahiti = UTC-10 toute l'année (pas d'heure d'été) : on écrit les heures en UTC
@@ -1298,7 +1323,7 @@ async function adminLire(env) {
     album_ouvert: !!r.album_mdp,
     accueil_textes: lireJSON(r.accueil_textes, {}),
     menu: lireMenu(r.menu),
-    charlize: lireCharlize(r.charlize), charlize_reponse: lireJSON(r.charlize_reponse, null),
+    charlize: lireCharlize(r.charlize), charlize_dates: await lireDates(env),
     site: {
       livre_actif: actif(r.livre_actif), contact_actif: actif(r.contact_actif),
       banniere_active: actif(r.banniere_active, false), banniere_texte: r.banniere_texte || '', banniere_lien: r.banniere_lien || '',
@@ -1745,7 +1770,8 @@ async function adminEcrire(request, env) {
       await ecrireReglage(env, 'charlize', JSON.stringify(conf));
       return json({ ok: true, config: conf });
     }
-    case 'charlize_reponse_effacer':
+    case 'charlize_date_supprimer':
+      await ecrireDates(env, (await lireDates(env)).filter(d => d.id !== c.id));
       await env.DB.prepare("DELETE FROM reglages WHERE cle = 'charlize_reponse'").run();
       break;
 
@@ -1956,6 +1982,7 @@ export default {
         if (pathname === '/api/charlize' && m === 'GET') return await charlizeContenu(request, env);
         if (pathname === '/api/charlize/code' && m === 'POST') return await charlizeCode(request, env, ctx);
         if (pathname === '/api/charlize/reponse' && m === 'POST') return await charlizeReponse(request, env, ctx);
+        if (pathname === '/api/charlize/supprimer' && m === 'POST') return await charlizeDateSupprimer(request, env);
         if (pathname === '/api/charlize/agenda.ics' && m === 'GET') return await charlizeAgenda(request, env);
         if (pathname === '/api/album' && m === 'GET') return await albumListe(request, env);
         if (pathname === '/api/album' && m === 'POST') return await albumConnexion(request, env);
