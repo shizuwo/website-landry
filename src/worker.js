@@ -1822,20 +1822,55 @@ async function adminEcrire(request, env) {
   return json({ ok: true });
 }
 
-async function exporter(env) {
+// Toutes les tables de la base, y compris celles ajoutées plus tard, sauf les traces anti-spam.
+// Les mots de passe (même chiffrés) ne sont jamais copiés : on note seulement « protege ».
+async function donneesSauvegarde(env) {
   await assurerTables(env);
-  const tables = ['compteurs', 'reglages', 'messages', 'liens', 'raccourcis', 'stats_jour', 'fichiers', 'contacts', 'blocs', 'transferts', 'transfert_fichiers', 'notes', 'clics_jour', 'plongees'];
+  const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'limites' ORDER BY name").all();
   const donnees = {};
-  for (const t of tables) donnees[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
-  // On ne met pas les mots de passe (même chiffrés) dans la sauvegarde
-  donnees.reglages = donnees.reglages.filter(r => r.cle !== 'album_mdp');
-  donnees.fichiers = donnees.fichiers.map(({ mdp, ...f }) => ({ ...f, protege: !!mdp }));
-  donnees.transferts = donnees.transferts.map(({ mdp, ...t }) => ({ ...t, protege: !!mdp }));
-  donnees.notes = donnees.notes.map(({ mdp, ...n }) => ({ ...n, protege: !!mdp }));
-  const jour = jourTahiti();
-  return new Response(JSON.stringify({ site: 'landrypf.com', date: new Date().toISOString(), note: 'Les fichiers eux-mêmes (photos, sons…) restent dans le stockage R2 et ne sont pas inclus.', donnees }, null, 2), {
-    headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="landry-sauvegarde-${jour}.json"`, 'cache-control': 'no-store' }
+  for (const { name } of results) {
+    if (!/^[a-z_]+$/.test(name)) continue;
+    donnees[name] = (await env.DB.prepare(`SELECT * FROM ${name}`).all()).results
+      .map((ligne) => { if (!('mdp' in ligne)) return ligne; const { mdp, ...reste } = ligne; return { ...reste, protege: !!mdp }; });
+  }
+  if (donnees.reglages) donnees.reglages = donnees.reglages.filter(r => r.cle !== 'album_mdp');
+  return JSON.stringify({ site: 'landrypf.com', date: new Date().toISOString(), note: 'Les fichiers eux-mêmes (photos, sons…) restent dans le stockage R2 et ne sont pas inclus.', donnees }, null, 2);
+}
+
+async function exporter(env) {
+  return new Response(await donneesSauvegarde(env), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="landry-sauvegarde-${jourTahiti()}.json"`, 'cache-control': 'no-store' }
   });
+}
+
+// Copie automatique chaque semaine dans le stockage R2 (dossier privé sauvegardes/), les 8 dernières sont gardées.
+// Elle protège d'une erreur de manipulation ; le bouton « Télécharger » reste là pour garder une copie chez soi.
+const DOSSIER_SAUVEGARDES = 'sauvegardes/', SAUVEGARDES_GARDEES = 8;
+const nomSauvegarde = /^sauvegardes\/landry-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/;
+async function listeSauvegardes(env) {
+  if (!env.FICHIERS) return [];
+  const { objects } = await env.FICHIERS.list({ prefix: DOSSIER_SAUVEGARDES });
+  return objects.filter(o => nomSauvegarde.test(o.key))
+    .map(o => ({ cle: o.key, jour: o.key.slice(-15, -5), taille: o.size }))
+    .sort((a, b) => b.jour.localeCompare(a.jour));
+}
+async function sauvegardeAuto(env, forcer = false) {
+  if (!env.FICHIERS) return null;
+  const liste = await listeSauvegardes(env), jour = jourTahiti();
+  const derniere = liste[0] && Date.parse(liste[0].jour + 'T12:00:00Z');
+  if (!forcer && derniere && Date.now() - derniere < 6.5 * 864e5) return null;
+  const cle = `${DOSSIER_SAUVEGARDES}landry-sauvegarde-${jour}.json`;
+  await env.FICHIERS.put(cle, await donneesSauvegarde(env), { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+  const anciennes = (await listeSauvegardes(env)).slice(SAUVEGARDES_GARDEES).map(o => o.cle);
+  if (anciennes.length) await env.FICHIERS.delete(anciennes);
+  return cle;
+}
+async function telechargerSauvegarde(request, env) {
+  const cle = new URL(request.url).searchParams.get('cle') || '';
+  if (!nomSauvegarde.test(cle)) return erreur('introuvable', 404);
+  const o = await env.FICHIERS.get(cle);
+  if (!o) return erreur('introuvable', 404);
+  return new Response(o.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="${cle.slice(DOSSIER_SAUVEGARDES.length)}"`, 'cache-control': 'no-store' } });
 }
 
 /* ================= Carnet de plongée et jeu Honu ================= */
@@ -1969,8 +2004,36 @@ async function pageAccueil(request, env) {
 
 /* ================= Aiguillage ================= */
 
+// En-têtes de sécurité : HTTPS obligatoire, pas d'affichage du site dans un cadre ailleurs (clic piégé),
+// pas de devinette du type de fichier. Les fichiers du dossier public reçoivent les mêmes via public/_headers.
+const SECURITE = {
+  'strict-transport-security': 'max-age=31536000',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'SAMEORIGIN',
+  'content-security-policy': "frame-ancestors 'self'",
+  'referrer-policy': 'strict-origin-when-cross-origin'
+};
+function securiser(reponse) {
+  if (!reponse || reponse.status === 101 || reponse.webSocket) return reponse;
+  const r = new Response(reponse.body, reponse);
+  for (const [k, v] of Object.entries(SECURITE)) if (!r.headers.has(k)) r.headers.set(k, v);
+  return r;
+}
+
 export default {
   async fetch(request, env, ctx) {
+    return securiser(await repondre(request, env, ctx));
+  },
+
+  // Chaque nuit : suppression des fichiers expirés et des vieilles traces anti-spam,
+  // et une fois par semaine une copie de la base dans le stockage
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(nettoyerExpires(env));
+    ctx.waitUntil(sauvegardeAuto(env).catch((e) => console.error('sauvegarde', e)));
+  }
+};
+
+async function repondre(request, env, ctx) {
     const { pathname, origin } = new URL(request.url);
     const m = request.method;
     try {
@@ -2005,6 +2068,9 @@ export default {
             return new Response(r.body, { status: r.status, headers: h });
           }
           if (pathname === '/api/admin/export' && m === 'GET') return await exporter(env);
+          if (pathname === '/api/admin/sauvegardes' && m === 'GET') return json({ sauvegardes: await listeSauvegardes(env) }, { headers: { 'cache-control': 'no-store' } });
+          if (pathname === '/api/admin/sauvegardes' && m === 'POST') { await sauvegardeAuto(env, true); return json({ ok: true, sauvegardes: await listeSauvegardes(env) }); }
+          if (pathname === '/api/admin/sauvegarde' && m === 'GET') return await telechargerSauvegarde(request, env);
           // L'admin peut voir les photos de l'album dans son interface
           if (pathname === '/api/admin/album' && m === 'POST') return json({ ok: true }, { headers: { 'set-cookie': cookieAlbum(await jetonAlbum(env, (await reglage(env, 'album_mdp')) || 'admin', 864e5), 86400) } });
           if (pathname === '/api/fichiers' && m === 'PUT') return await envoyerFichier(request, env);
@@ -2067,10 +2133,4 @@ export default {
       return new Response(page.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
     return reponse;
-  },
-
-  // Chaque nuit : suppression des fichiers expirés et des vieilles traces anti-spam
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(nettoyerExpires(env));
-  }
-};
+}
