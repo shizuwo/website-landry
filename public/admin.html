@@ -245,6 +245,11 @@
   .cz-date { padding: 12px 0; border-top: 1px solid var(--trait); }
   .cz-date:first-of-type { margin-top: 8px; }
   .cz-date.passe { opacity: .7; }
+  .sauvegardes { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: 6px; }
+  .sauvegardes li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sauvegardes li span::first-letter { text-transform: uppercase; }
+  .sauvegardes small { white-space: nowrap; }
+  .sauvegardes .vide { color: var(--doux); font-size: .92rem; }
   .cz-jour { display: inline-block; }
   .cz-jour::first-letter { text-transform: uppercase; }
   .cz-item { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; padding: 12px; border-radius: 12px; background: var(--fond, #F6F1EA); box-shadow: inset 0 0 0 1px var(--trait); }
@@ -860,7 +865,10 @@
     <section data-onglet="reglages" data-nom="Sauvegarde" id="s-sauvegarde">
       <h2>Sauvegarde et entretien</h2>
       <div class="boite grille">
-        <div><strong>Sauvegarder mes données</strong><p class="aide" style="margin:.2rem 0 .5rem">Liens, messages, statistiques, réglages… dans un fichier à garder au chaud. Les photos et sons restent dans le stockage.</p><button type="button" id="btn-export">Télécharger la sauvegarde</button></div>
+        <div><strong>Sauvegarder mes données</strong><p class="aide" style="margin:.2rem 0 .5rem">Liens, messages, statistiques, réglages… dans un fichier à garder au chaud. Les photos et sons restent dans le stockage.</p><button type="button" id="btn-export">Télécharger la sauvegarde</button>
+          <p class="aide" style="margin:.9rem 0 .4rem"><strong>Copies automatiques</strong> : une par semaine, gardées dans ton stockage (les 8 dernières). Utile si tu effaces quelque chose par erreur.</p>
+          <ul class="sauvegardes" id="liste-sauvegardes"><li class="vide">Chargement…</li></ul>
+          <button type="button" class="petit gris" id="btn-copie">Faire une copie maintenant</button></div>
         <div><strong>Nettoyage</strong><p class="aide" style="margin:.2rem 0 .5rem">Chaque nuit, les fichiers expirés sont supprimés automatiquement pour libérer de la place. Tu peux aussi le faire maintenant.</p><button type="button" class="gris" id="btn-nettoyer">Nettoyer maintenant</button></div>
       </div>
     </section>
@@ -2056,6 +2064,31 @@
       a.href = URL.createObjectURL(blob); a.download = `landry-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Sauvegarde téléchargée');
     } catch { toast('La sauvegarde a échoué, réessaie.'); }
+  });
+  // Copies automatiques (chaque semaine dans le stockage)
+  const dessinerSauvegardes = (l) => {
+    $('#liste-sauvegardes').innerHTML = l.length ? l.map(s => `<li><span>${new Date(s.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} <small>· ${Math.max(1, Math.round(s.taille / 1024))} Ko</small></span>
+      <button type="button" class="petit gris" data-sauvegarde="${echappe(s.cle)}">Télécharger</button></li>`).join('')
+      : '<li class="vide">Pas encore de copie : la première se fera cette nuit.</li>';
+  };
+  const chargerSauvegardes = async () => {
+    try { const r = await fetch('/api/admin/sauvegardes', { headers: { 'x-cle': cle } }); if (!r.ok) throw new Error(); dessinerSauvegardes((await r.json()).sauvegardes); }
+    catch { $('#liste-sauvegardes').innerHTML = '<li class="vide">Liste indisponible pour le moment.</li>'; }
+  };
+  new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); chargerSauvegardes(); } }).observe($('#liste-sauvegardes'));
+  $('#btn-copie').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { const r = await fetch('/api/admin/sauvegardes', { method: 'POST', headers: { 'x-cle': cle } }); if (!r.ok) throw new Error(); dessinerSauvegardes((await r.json()).sauvegardes); toast('Copie enregistrée'); }
+    catch { toast('La copie a échoué, réessaie.'); }
+    e.target.disabled = false;
+  });
+  $('#liste-sauvegardes').addEventListener('click', async (e) => {
+    const c = e.target.dataset.sauvegarde; if (!c) return;
+    try {
+      const r = await fetch('/api/admin/sauvegarde?' + new URLSearchParams({ cle: c }), { headers: { 'x-cle': cle } }); if (!r.ok) throw new Error();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = c.split('/').pop(); a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch { toast('Téléchargement impossible, réessaie.'); }
   });
   $('#btn-nettoyer').addEventListener('click', async () => { const d = await action({ action: 'nettoyer' }); if (d) toast(d.supprimes ? `${pluriel(d.supprimes, 'fichier expiré')} supprimé${d.supprimes > 1 ? 's' : ''}` : 'Rien à nettoyer 🌺'); });
 
