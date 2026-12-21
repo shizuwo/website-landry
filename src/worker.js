@@ -1191,6 +1191,7 @@ function appareilDe(request) {
 /* ================= Actualisation de l'admin : une « empreinte » de tout ce qui peut changer ================= */
 // Une seule petite requête ; l'admin recharge les données seulement si l'empreinte a changé.
 async function signatureEtat(env) {
+  await assurerTables(env);
   const q = (sql) => `COALESCE((${sql}), '')`;
   const parties = [
     "SELECT COUNT(*) || ':' || COALESCE(MAX(cree), 0) || ':' || COALESCE(SUM(lu), 0) FROM contacts",
@@ -1204,7 +1205,9 @@ async function signatureEtat(env) {
     "SELECT COUNT(*) || ':' || COALESCE(SUM(clics), 0) FROM liens",
     "SELECT COALESCE(SUM(valeur), 0) FROM compteurs",
     `SELECT COALESCE(SUM(valeur), 0) FROM stats_jour WHERE jour = '${jourTahiti()}'`,
-    "SELECT COUNT(*) || ':' || COALESCE(SUM(LENGTH(valeur)), 0) FROM reglages"
+    "SELECT COUNT(*) || ':' || COALESCE(SUM(LENGTH(valeur)), 0) FROM reglages",
+    "SELECT COUNT(*) || ':' || COALESCE(SUM(recus), 0) || ':' || COALESCE(SUM(bloques), 0) || ':' || COALESCE(SUM(actif), 0) FROM alias",
+    "SELECT COUNT(*) || ':' || COALESCE(MAX(recu), 0) || ':' || COALESCE(SUM(lu), 0) FROM courriers"
   ];
   const texte = await env.DB.prepare('SELECT ' + parties.map(q).join(" || '|' || ") + ' AS s').first('s');
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(texte)))).slice(0, 16);
@@ -1293,10 +1296,12 @@ async function adminLire(env) {
   ]);
   const { results: blocs } = await DB.prepare('SELECT id, url, type, ref, ordre, actif FROM blocs ORDER BY ordre, id').all();
   await assurerTables(env);
-  const [{ results: plongees }, { results: scores }, { results: fichiersCorbeille }] = await Promise.all([
+  const [{ results: plongees }, { results: scores }, { results: fichiersCorbeille }, { results: alias }, { results: courriers }] = await Promise.all([
     DB.prepare('SELECT * FROM plongees ORDER BY jour DESC, id DESC').all(),
     DB.prepare('SELECT id, pseudo, score, cree FROM scores ORDER BY score DESC, cree ASC LIMIT 50').all(),
-    DB.prepare('SELECT id, nom, type, taille, supprime FROM corbeille_fichiers ORDER BY supprime DESC').all()
+    DB.prepare('SELECT id, nom, type, taille, supprime FROM corbeille_fichiers ORDER BY supprime DESC').all(),
+    DB.prepare('SELECT * FROM alias ORDER BY COALESCE(dernier, cree) DESC').all(),
+    DB.prepare('SELECT id, alias, de, sujet, extrait, taille, pieces, recu, lu FROM courriers ORDER BY recu DESC LIMIT 300').all()
   ]);
   const r = Object.fromEntries(reglages.results.map(x => [x.cle, x.valeur]));
   const photos = {};
@@ -1323,6 +1328,7 @@ async function adminLire(env) {
     palette: PALETTES.has(r.bio_palette) ? r.bio_palette : 'auto', disposition: r.disposition === 'liens' ? 'liens' : 'infos', lien_avant: +r.lien_avant || 0,
     legal: { nom: r.legal_nom || '', email: r.legal_email || '' },
     album_ouvert: !!r.album_mdp,
+    mail: { vers: r.alias_vers || '', ouvert: r.alias_ouvert !== '0', erreur: lireJSON(r.alias_erreur, null), alias, courriers },
     accueil_textes: lireJSON(r.accueil_textes, {}),
     menu: lireMenu(r.menu),
     charlize: lireCharlize(r.charlize), charlize_dates: await lireDates(env),
@@ -1484,6 +1490,50 @@ async function adminEcrire(request, env) {
       break;
     case 'court_supprimer':
       await DB.prepare('DELETE FROM raccourcis WHERE code = ?').bind(String(c.code)).run();
+      break;
+
+    // --- Adresses mail jetables ---
+    case 'alias_reglages': {
+      const vers = String(c.vers || '').trim().toLowerCase();
+      if (vers && (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(vers) || vers.endsWith('@landrypf.com')))
+        return erreur("Mets une adresse mail valide, en dehors de landrypf.com (sinon les mails tourneraient en rond).");
+      await DB.batch([['alias_vers', vers], ['alias_ouvert', c.ouvert ? '1' : '0']]
+        .map(([k, v]) => DB.prepare('INSERT INTO reglages (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur').bind(k, v)));
+      break;
+    }
+    case 'alias_creer': {
+      await assurerTables(env);
+      const nom = String(c.nom || '').trim().toLowerCase();
+      if (!NOM_ALIAS.test(nom)) return erreur('Le nom peut contenir des lettres sans accent, des chiffres, des points, des tirets et des _ (64 caractères au plus).');
+      if (await DB.prepare('SELECT 1 FROM alias WHERE nom = ?').bind(nom).first()) return erreur('Cette adresse existe déjà.');
+      const heures = Math.min(Math.max(+c.duree || 0, 0), 24 * 366);
+      await DB.prepare('INSERT INTO alias (nom, note, livraison, expire, cree) VALUES (?, ?, ?, ?, ?)')
+        .bind(nom, nettoyer(c.note, 60), c.livraison === 'boite' ? 'boite' : 'transfert', heures ? Date.now() + heures * 36e5 : null, Date.now()).run();
+      return json({ ok: true, nom });
+    }
+    case 'alias_modifier': {
+      await assurerTables(env);
+      const a = await DB.prepare('SELECT nom FROM alias WHERE nom = ?').bind(String(c.nom || '')).first();
+      if (!a) return erreur('Adresse introuvable.');
+      const champs = [], valeurs = [];
+      if ('actif' in c) { champs.push('actif = ?'); valeurs.push(c.actif ? 1 : 0); }
+      if ('note' in c) { champs.push('note = ?'); valeurs.push(nettoyer(c.note, 60)); }
+      if ('livraison' in c) { champs.push('livraison = ?'); valeurs.push(c.livraison === 'boite' ? 'boite' : 'transfert'); }
+      if ('duree' in c) { const h = Math.min(Math.max(+c.duree || 0, 0), 24 * 366); champs.push('expire = ?'); valeurs.push(h ? Date.now() + h * 36e5 : null); }
+      if (champs.length) await DB.prepare(`UPDATE alias SET ${champs.join(', ')} WHERE nom = ?`).bind(...valeurs, a.nom).run();
+      break;
+    }
+    case 'alias_supprimer':
+      await assurerTables(env);
+      await supprimerAlias(env, String(c.nom || ''));
+      break;
+    case 'courrier_supprimer':
+      await assurerTables(env);
+      await effacerCourriers(env, [].concat(c.id || []).map(String).filter(id => /^[a-z0-9]{10}$/.test(id)));
+      break;
+    case 'courriers_lus':
+      await assurerTables(env);
+      await DB.prepare('UPDATE courriers SET lu = 1 WHERE lu = 0').run();
       break;
 
     // --- Prochain événement ---
@@ -1885,7 +1935,9 @@ async function assurerTables(env) {
       photos TEXT NOT NULL DEFAULT '[]', cree INTEGER NOT NULL)`),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, score INTEGER NOT NULL, cree INTEGER NOT NULL)'),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS corbeille_fichiers (id TEXT PRIMARY KEY, ligne TEXT NOT NULL, reglages TEXT NOT NULL DEFAULT '[]', nom TEXT NOT NULL,
-      type TEXT NOT NULL DEFAULT '', taille INTEGER NOT NULL DEFAULT 0, supprime INTEGER NOT NULL)`)
+      type TEXT NOT NULL DEFAULT '', taille INTEGER NOT NULL DEFAULT 0, supprime INTEGER NOT NULL)`),
+    env.DB.prepare(TABLE_ALIAS),
+    env.DB.prepare(TABLE_COURRIERS)
   ]);
   // Trajectoire de la partie, pour le fantôme du jeu (ajoutée après coup : la colonne peut déjà exister)
   try { await env.DB.prepare('ALTER TABLE scores ADD COLUMN trace TEXT').run(); } catch {}
@@ -2004,6 +2056,196 @@ async function pageAccueil(request, env) {
 
 /* ================= Aiguillage ================= */
 
+/* ================= Adresses mail jetables ================= */
+// Un mail envoyé à une adresse @landrypf.com qui n'a pas sa propre règle dans Cloudflare arrive ici
+// (règle « catch-all » → ce Worker). Chaque adresse jetable choisit où vont ses mails :
+//   - « transfert » : vers la boîte mail habituelle de Landry (adresse vérifiée dans Cloudflare) ;
+//   - « boite »     : rangés dans la boîte de réception de l'admin, sans passer par sa messagerie.
+// Une adresse peut s'autodétruire (1 h, 24 h…) : ensuite ses mails sont refusés, et elle disparaît 7 jours plus tard.
+const TABLE_ALIAS = `CREATE TABLE IF NOT EXISTS alias (nom TEXT PRIMARY KEY, note TEXT NOT NULL DEFAULT '', actif INTEGER NOT NULL DEFAULT 1,
+  livraison TEXT NOT NULL DEFAULT 'transfert', expire INTEGER, auto INTEGER NOT NULL DEFAULT 0, cree INTEGER NOT NULL,
+  recus INTEGER NOT NULL DEFAULT 0, bloques INTEGER NOT NULL DEFAULT 0, dernier INTEGER)`;
+const TABLE_COURRIERS = `CREATE TABLE IF NOT EXISTS courriers (id TEXT PRIMARY KEY, alias TEXT NOT NULL, de TEXT NOT NULL DEFAULT '',
+  sujet TEXT NOT NULL DEFAULT '', extrait TEXT NOT NULL DEFAULT '', taille INTEGER NOT NULL DEFAULT 0, pieces INTEGER NOT NULL DEFAULT 0,
+  recu INTEGER NOT NULL, lu INTEGER NOT NULL DEFAULT 0)`;
+const NOM_ALIAS = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
+const COURRIERS_MAX = 500, COURRIERS_JOURS = 30, ALIAS_MAX = 1000, ALIAS_INVENTES_PAR_JOUR = 20;
+
+async function reglagesMail(env) {
+  const { results } = await env.DB.prepare("SELECT cle, valeur FROM reglages WHERE cle IN ('alias_vers', 'alias_ouvert')").all();
+  const r = Object.fromEntries(results.map(x => [x.cle, x.valeur]));
+  return { vers: r.alias_vers || '', ouvert: r.alias_ouvert !== '0' };
+}
+
+async function recevoirMail(message, env) {
+  await assurerTables(env);
+  const [local = '', domaine = 'landrypf.com'] = String(message.to || '').toLowerCase().split('@');
+  const nom = local.split('+')[0], now = Date.now();
+  const { vers, ouvert } = await reglagesMail(env);
+  let a = NOM_ALIAS.test(nom) ? await env.DB.prepare('SELECT * FROM alias WHERE nom = ?').bind(nom).first() : null;
+  if (!a) {
+    // Adresse inventée sur le moment (ex. boutique@landrypf.com donnée au comptoir) : acceptée et ajoutée à la liste,
+    // si c'est permis dans l'admin, avec un plafond pour qu'un spammeur ne remplisse pas la liste.
+    const compte = ouvert && NOM_ALIAS.test(nom)
+      && await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(auto = 1 AND cree > ?), 0) AS jour FROM alias').bind(now - 864e5).first();
+    if (!compte || compte.n >= ALIAS_MAX || compte.jour >= ALIAS_INVENTES_PAR_JOUR) { message.setReject('Adresse inconnue'); return; }
+    await env.DB.prepare("INSERT OR IGNORE INTO alias (nom, actif, livraison, auto, cree) VALUES (?, 1, 'transfert', 1, ?)").bind(nom, now).run();
+    a = { nom, actif: 1, livraison: 'transfert', expire: null };
+  }
+  if (!a.actif || (a.expire && a.expire <= now)) {
+    await env.DB.prepare('UPDATE alias SET bloques = bloques + 1 WHERE nom = ?').bind(a.nom).run();
+    message.setReject("Cette adresse n'existe plus");
+    return;
+  }
+  const adresse = `${a.nom}@${domaine}`;
+  try {
+    if (a.livraison === 'boite') await rangerCourrier(message, env, a.nom);
+    else {
+      if (!vers) throw new Error("aucune adresse de transfert n'est réglée dans l'admin");
+      await message.forward(vers, new Headers({ 'X-Landry-Alias': adresse }));
+    }
+  } catch (e) {
+    // Gardé pour l'admin ; l'erreur remonte, donc le serveur de l'expéditeur réessaiera plus tard (rien n'est perdu)
+    await ecrireReglage(env, 'alias_erreur', JSON.stringify({ quand: now, adresse, message: String((e && e.message) || e).slice(0, 200) }));
+    throw e;
+  }
+  await env.DB.batch([
+    env.DB.prepare('UPDATE alias SET recus = recus + 1, dernier = ? WHERE nom = ?').bind(now, a.nom),
+    env.DB.prepare("DELETE FROM reglages WHERE cle = 'alias_erreur'")
+  ]);
+}
+
+// Boîte de réception de l'admin : le mail complet (.eml) et son contenu lisible dans le stockage, le résumé dans la base
+async function rangerCourrier(message, env, nom) {
+  const brut = new Uint8Array(await new Response(message.raw).arrayBuffer());
+  const m = lireMail(brut), id = aleatoire(10);
+  const extrait = (m.texte || texteDeHtml(m.html)).replace(/\s+/g, ' ').trim().slice(0, 160);
+  await env.FICHIERS.put(`courriers/${id}.eml`, brut, { httpMetadata: { contentType: 'message/rfc822' } });
+  await env.FICHIERS.put(`courriers/${id}.json`, JSON.stringify({ texte: m.texte.slice(0, 300000), html: m.html.slice(0, 1500000), pieces: m.pieces }),
+    { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+  await env.DB.prepare('INSERT INTO courriers (id, alias, de, sujet, extrait, taille, pieces, recu) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, nom, (m.de || message.from || '').slice(0, 300), m.sujet.slice(0, 300), extrait, brut.length, m.pieces.length, Date.now()).run();
+  const { results: enTrop } = await env.DB.prepare('SELECT id FROM courriers ORDER BY recu DESC LIMIT -1 OFFSET ?').bind(COURRIERS_MAX).all();
+  if (enTrop.length) await effacerCourriers(env, enTrop.map(c => c.id));
+}
+
+async function effacerCourriers(env, ids) {
+  for (let i = 0; i < ids.length; i += 50) {
+    const lot = ids.slice(i, i + 50);
+    if (env.FICHIERS) await env.FICHIERS.delete(lot.flatMap(id => [`courriers/${id}.eml`, `courriers/${id}.json`]));
+    await env.DB.prepare(`DELETE FROM courriers WHERE id IN (${lot.map(() => '?').join(',')})`).bind(...lot).run();
+  }
+}
+
+async function supprimerAlias(env, nom) {
+  const { results } = await env.DB.prepare('SELECT id FROM courriers WHERE alias = ?').bind(nom).all();
+  if (results.length) await effacerCourriers(env, results.map(c => c.id));
+  await env.DB.prepare('DELETE FROM alias WHERE nom = ?').bind(nom).run();
+}
+
+// Chaque nuit : les adresses autodétruites depuis 7 jours partent avec leurs mails, et les mails de plus de 30 jours aussi
+async function nettoyerMails(env) {
+  await assurerTables(env);
+  const now = Date.now();
+  const { results: finies } = await env.DB.prepare('SELECT nom FROM alias WHERE expire IS NOT NULL AND expire <= ?').bind(now - 7 * 864e5).all();
+  for (const { nom } of finies) await supprimerAlias(env, nom);
+  const { results: vieux } = await env.DB.prepare('SELECT id FROM courriers WHERE recu <= ?').bind(now - COURRIERS_JOURS * 864e5).all();
+  if (vieux.length) await effacerCourriers(env, vieux.map(c => c.id));
+}
+
+async function lireCourrier(request, env, brut) {
+  const id = new URL(request.url).searchParams.get('id') || '';
+  if (!/^[a-z0-9]{10}$/.test(id)) return erreur('introuvable', 404);
+  const c = await env.DB.prepare('SELECT lu FROM courriers WHERE id = ?').bind(id).first();
+  const o = c && env.FICHIERS && await env.FICHIERS.get(`courriers/${id}.${brut ? 'eml' : 'json'}`);
+  if (!o) return erreur('introuvable', 404);
+  if (brut) return new Response(o.body, { headers: { 'content-type': 'message/rfc822', 'content-disposition': `attachment; filename="mail-${id}.eml"`, 'cache-control': 'no-store' } });
+  if (!c.lu) await env.DB.prepare('UPDATE courriers SET lu = 1 WHERE id = ?').bind(id).run();
+  return new Response(o.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+// --- Petit lecteur de mails (format MIME) : en-têtes, parties multiples, base64 / quoted-printable, jeux de caractères.
+// On ne lit que les 3 premiers Mo : le texte d'un mail y tient largement, et le mail complet reste téléchargeable.
+function binaire(octets) {
+  let t = '';
+  for (let i = 0; i < octets.length; i += 32768) t += String.fromCharCode.apply(null, octets.subarray(i, i + 32768));
+  return t;
+}
+const versOctets = (t) => { const o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i) & 255; return o; };
+function decoderTexte(bin, charset) {
+  const cs = String(charset || 'utf-8').trim().toLowerCase();
+  try { return new TextDecoder(cs).decode(versOctets(bin)); } catch { return new TextDecoder('utf-8').decode(versOctets(bin)); }
+}
+// « =?UTF-8?B?...?= » et « =?iso-8859-1?Q?...?= » dans les en-têtes (sujet, expéditeur, nom des pièces jointes)
+const motsEncodes = (t) => t.replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=(?:\s+(?==\?))?/gi, (tout, cs, enc, txt) => {
+  let bin;
+  if (enc.toLowerCase() === 'b') { try { bin = atob(txt.replace(/[^A-Za-z0-9+/]/g, '')); } catch { return tout; } }
+  else bin = txt.replace(/_/g, ' ').replace(/=([0-9a-f]{2})/gi, (x, h) => String.fromCharCode(parseInt(h, 16)));
+  return decoderTexte(bin, cs.split('*')[0]);
+});
+const valeurEntete = (bin) => motsEncodes(decoderTexte(bin || '', 'utf-8')).trim();
+function lireEntetes(bloc) {
+  const h = {};
+  for (const ligne of bloc.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
+    const i = ligne.indexOf(':'); if (i < 1) continue;
+    const k = ligne.slice(0, i).trim().toLowerCase();
+    if (!(k in h)) h[k] = ligne.slice(i + 1).trim();
+  }
+  return h;
+}
+function parametres(v) {
+  const p = { valeur: String(v || '').split(';')[0].trim().toLowerCase() };
+  for (const m of String(v || '').matchAll(/;\s*([\w*.-]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g)) {
+    let k = m[1].toLowerCase(), val = m[2].trim().replace(/^"|"$/g, '');
+    // Nom de fichier encodé (RFC 2231) : on remet les octets, décodés ensuite comme le reste des en-têtes
+    if (k.endsWith('*')) { k = k.replace(/\*\d*\*?$/, ''); val = val.replace(/^[^']*'[^']*'/, '').replace(/%([0-9a-f]{2})/gi, (x, h) => String.fromCharCode(parseInt(h, 16))); }
+    if (!(k in p)) p[k] = val;
+  }
+  return p;
+}
+function corpsDecode(bin, encodage) {
+  const e = String(encodage || '').trim().toLowerCase();
+  if (e === 'base64') {
+    let b = bin.replace(/[^A-Za-z0-9+/]/g, '');
+    if (b.length % 4 === 1) b = b.slice(0, -1);
+    try { return atob(b + '='.repeat((4 - b.length % 4) % 4)); } catch { return ''; }
+  }
+  if (e === 'quoted-printable') return bin.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (x, h) => String.fromCharCode(parseInt(h, 16)));
+  return bin;
+}
+function lirePartie(bin, res, profondeur) {
+  const sep = bin.search(/\r?\n\r?\n/);
+  const entetes = lireEntetes(sep < 0 ? bin : bin.slice(0, sep));
+  const corps = sep < 0 ? '' : bin.slice(sep).replace(/^\r?\n\r?\n/, '');
+  const ct = parametres(entetes['content-type'] || 'text/plain'), cd = parametres(entetes['content-disposition'] || '');
+  const enc = entetes['content-transfer-encoding'];
+  if (ct.valeur.startsWith('multipart/') && ct.boundary && profondeur < 6) {
+    for (const morceau of corps.split('--' + ct.boundary).slice(1)) {
+      if (morceau.startsWith('--')) break;
+      lirePartie(morceau.replace(/^[^\n]*\n/, '').replace(/\r?\n$/, ''), res, profondeur + 1);
+    }
+    return entetes;
+  }
+  const nomFichier = cd.filename || ct.name;
+  if (cd.valeur === 'attachment' || (nomFichier && !ct.valeur.startsWith('text/'))) {
+    const taille = String(enc || '').toLowerCase() === 'base64' ? Math.round(corps.replace(/\s/g, '').length * 0.75) : corps.length;
+    res.pieces.push({ nom: valeurEntete(nomFichier || 'pièce jointe').slice(0, 200), type: ct.valeur, taille });
+  } else if (ct.valeur === 'text/plain' && !res.texte) res.texte = decoderTexte(corpsDecode(corps, enc), ct.charset);
+  else if (ct.valeur === 'text/html' && !res.html) res.html = decoderTexte(corpsDecode(corps, enc), ct.charset);
+  else if (ct.valeur === 'message/rfc822' && profondeur < 6) lirePartie(corps, res, profondeur + 1);
+  return entetes;
+}
+function lireMail(octets) {
+  const res = { texte: '', html: '', pieces: [] };
+  const e = lirePartie(binaire(octets.subarray(0, 3e6)), res, 0);
+  return { ...res, sujet: valeurEntete(e.subject), de: valeurEntete(e.from) };
+}
+const texteDeHtml = (h) => String(h || '')
+  .replace(/<(style|script|head|title)[\s\S]*?<\/\1>/gi, ' ')
+  .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ')
+  .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
+  .replace(/&#(\d+);/g, (x, n) => (+n > 0 && +n < 0x110000 ? String.fromCodePoint(+n) : ' ')).replace(/&amp;/gi, '&');
+
 // En-têtes de sécurité : HTTPS obligatoire, pas d'affichage du site dans un cadre ailleurs (clic piégé),
 // pas de devinette du type de fichier. Les fichiers du dossier public reçoivent les mêmes via public/_headers.
 const SECURITE = {
@@ -2030,6 +2272,12 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(nettoyerExpires(env));
     ctx.waitUntil(sauvegardeAuto(env).catch((e) => console.error('sauvegarde', e)));
+    ctx.waitUntil(nettoyerMails(env).catch((e) => console.error('mails', e)));
+  },
+
+  // Mails reçus sur une adresse @landrypf.com sans règle à elle dans Cloudflare : les adresses jetables
+  async email(message, env, ctx) {
+    await recevoirMail(message, env);
   }
 };
 
@@ -2071,6 +2319,8 @@ async function repondre(request, env, ctx) {
           if (pathname === '/api/admin/sauvegardes' && m === 'GET') return json({ sauvegardes: await listeSauvegardes(env) }, { headers: { 'cache-control': 'no-store' } });
           if (pathname === '/api/admin/sauvegardes' && m === 'POST') { await sauvegardeAuto(env, true); return json({ ok: true, sauvegardes: await listeSauvegardes(env) }); }
           if (pathname === '/api/admin/sauvegarde' && m === 'GET') return await telechargerSauvegarde(request, env);
+          if (pathname === '/api/admin/courrier' && m === 'GET') return await lireCourrier(request, env, false);
+          if (pathname === '/api/admin/courrier.eml' && m === 'GET') return await lireCourrier(request, env, true);
           // L'admin peut voir les photos de l'album dans son interface
           if (pathname === '/api/admin/album' && m === 'POST') return json({ ok: true }, { headers: { 'set-cookie': cookieAlbum(await jetonAlbum(env, (await reglage(env, 'album_mdp')) || 'admin', 864e5), 86400) } });
           if (pathname === '/api/fichiers' && m === 'PUT') return await envoyerFichier(request, env);
