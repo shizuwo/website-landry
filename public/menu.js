@@ -117,18 +117,32 @@
   try { ordonner(JSON.parse(localStorage.getItem('menu-ordre'))); } catch {}
 
   /* Bannière d'annonce (réglée depuis l'admin) */
+  // Un mégaphone toujours présent en bas à droite ; le message s'ouvre dans une bulle juste au-dessus.
+  // La bulle s'ouvre seule une fois, puis se range quand on descend (ou après quelques secondes). La croix la range aussi :
+  // le mégaphone ne disparaît jamais, on peut donc toujours relire l'annonce.
   const cssB = `
-  .banniere{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);translate:-50% 0;z-index:95;width:max-content;max-width:min(560px,92vw);
-    display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;border-radius:999px;background:#12303A;color:#fff;
-    font:600 15px/1.3 "Instrument Sans",system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:banniere-entre .6s cubic-bezier(.2,1.3,.4,1) 1.2s both}
-  .banniere a,.banniere span.txt{color:inherit;text-decoration:none;padding:6px 4px;overflow-wrap:anywhere;text-wrap:balance}
-  .banniere a{text-decoration:underline;text-underline-offset:3px}
-  .banniere button{all:unset;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;font-size:18px;line-height:1}
-  .banniere button:hover{background:rgba(255,255,255,.15)}
-  .banniere a:focus-visible,.banniere button:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:999px}
-  @keyframes banniere-entre{from{translate:-50% 140%;opacity:0}}
-  @media (max-width:640px){body:has(.son-btn) .banniere{left:calc(50% + 29px);max-width:calc(100vw - 86px)}}
-  @media (prefers-reduced-motion:reduce){.banniere{animation:none}}`;
+  .banniere{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:95;display:grid;justify-items:end;gap:14px;pointer-events:none;
+    font:600 16px/1.35 "Instrument Sans",system-ui,sans-serif;color:#B3212E}
+  .banniere .bulle{position:relative;display:flex;align-items:center;gap:2px;max-width:min(360px,calc(100vw - 28px));padding:6px 6px 6px 18px;background:#FFFDF8;border-radius:16px;
+    box-shadow:0 12px 32px rgba(10,25,30,.26);transform-origin:calc(100% - 26px) calc(100% + 14px);transform:translateY(8px) scale(.94);opacity:0;visibility:hidden;
+    transition:transform .32s cubic-bezier(.16,1,.3,1),opacity .2s,visibility .32s}
+  .banniere .bulle::after{content:"";position:absolute;right:19px;bottom:-6px;width:14px;height:14px;background:inherit;border-radius:0 0 4px 0;transform:rotate(45deg)}
+  .banniere.ouverte .bulle{transform:none;opacity:1;visibility:visible;pointer-events:auto}
+  .banniere .txt{color:inherit;padding:10px 4px 10px 0;overflow-wrap:anywhere;text-wrap:balance}
+  .banniere a.txt{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
+  .banniere button{all:unset;box-sizing:border-box;flex:none;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+  .banniere svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .banniere .fermer{width:44px;height:44px}
+  .banniere .fermer:hover{background:rgba(179,33,46,.1)}
+  .banniere .megaphone{position:relative;width:52px;height:52px;background:#FFFDF8;box-shadow:0 6px 18px rgba(10,25,30,.24);pointer-events:auto;transition:background-color .2s,color .2s}
+  .banniere .megaphone svg{width:23px;height:23px}
+  .banniere .megaphone:hover{background:#FBEFE6}
+  .banniere.ouverte .megaphone{background:#B3212E;color:#FFFDF8}
+  .banniere:not(.lue) .megaphone::after{content:"";position:absolute;top:1px;right:1px;width:12px;height:12px;border-radius:50%;background:#FFC93C;border:2px solid #FFFDF8}
+  .banniere a:focus-visible,.banniere button:focus-visible{outline:3px solid #B3212E;outline-offset:3px;border-radius:12px}
+  .banniere button:focus-visible{border-radius:50%}
+  .banniere .megaphone:focus-visible{box-shadow:0 0 0 3px #FFFDF8}
+  @media (prefers-reduced-motion:reduce){.banniere .bulle,.banniere .megaphone{transition:none}}`;
   /* Thème saisonnier (réglé dans l'admin, ou automatique selon la date) */
   const THEMES = {
     heiva: { texte: 'Heiva i Tahiti ! 🌺', objets: ['🌺', '🌼', '🌸', '🍃'] },
@@ -209,20 +223,36 @@
       }
     }
     const b = d && d.banniere; if (!b || !b.texte) return;
-    // Lien vers une page du site : même onglet, et rien à annoncer sur la page elle-même ni pendant le jeu
     let cible = null; try { if (b.lien) cible = new URL(b.lien, location.href); } catch {}
     const interne = cible && cible.origin === location.origin;
     const ici = (u) => u.replace(/\/+$/, '') || '/';
-    if (interne && ici(cible.pathname) === ici(location.pathname)) return;
-    if (ici(location.pathname) === '/jeu') return;
-    const cleB = 'banniere-fermee:' + b.texte;
-    try { if (sessionStorage.getItem(cleB)) return; } catch {}
+    if (ici(location.pathname) === '/jeu') return;   // rien par-dessus le jeu
+    // Sur la page dont parle l'annonce, le mégaphone reste là mais la bulle ne s'ouvre pas toute seule, et le texte n'est plus un lien
+    const surPlace = interne && ici(cible.pathname) === ici(location.pathname);
+    const cleB = 'annonce-lue:' + b.texte;
+    let lue = surPlace; try { lue = lue || !!sessionStorage.getItem(cleB); } catch {}
     const st = document.createElement('style'); st.textContent = cssB; document.head.appendChild(st);
     const el = document.createElement('div'); el.className = 'banniere'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Annonce');
-    const txt = document.createElement(b.lien ? 'a' : 'span'); txt.className = 'txt'; txt.textContent = b.texte;
-    if (b.lien) { txt.href = b.lien; if (cible && !interne) { txt.target = '_blank'; txt.rel = 'noopener'; } }
-    const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', "Fermer l'annonce"); x.textContent = '✕';
-    x.addEventListener('click', () => { el.remove(); try { sessionStorage.setItem(cleB, '1'); } catch {} });
-    el.append(txt, x); document.body.appendChild(el);
+    const lien = b.lien && !surPlace;
+    const txt = document.createElement(lien ? 'a' : 'span'); txt.className = 'txt'; txt.textContent = b.texte;
+    if (lien) { txt.href = b.lien; if (cible && !interne) { txt.target = '_blank'; txt.rel = 'noopener'; } }
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'fermer'; x.setAttribute('aria-label', "Ranger l'annonce"); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    const bulle = document.createElement('div'); bulle.className = 'bulle'; bulle.id = 'annonce-bulle'; bulle.append(txt, x);
+    const m = document.createElement('button'); m.type = 'button'; m.className = 'megaphone'; m.setAttribute('aria-label', 'Annonce'); m.setAttribute('aria-controls', 'annonce-bulle');
+    m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>';   // mégaphone (Lucide, licence ISC)
+    el.append(bulle, m); document.body.appendChild(el);
+    let minuteur = 0, seule = false, depart = 0;   // seule : la bulle s'est ouverte d'elle-même, elle peut donc se ranger d'elle-même
+    const montrer = (oui) => { clearTimeout(minuteur); seule = false; el.classList.toggle('ouverte', oui); m.setAttribute('aria-expanded', String(oui)); };
+    const noter = () => { el.classList.add('lue'); try { sessionStorage.setItem(cleB, '1'); } catch {} };
+    const ranger = () => { if (seule && !bulle.querySelector(':focus-visible')) montrer(false); };
+    montrer(false); el.classList.toggle('lue', lue);
+    if (!lue) minuteur = setTimeout(() => { montrer(true); seule = true; depart = scrollY; minuteur = setTimeout(ranger, 9000); }, 1200);
+    addEventListener('scroll', () => { if (seule && Math.abs(scrollY - depart) > 60) ranger(); }, { passive: true });
+    // Ouverte exprès, elle reste ouverte jusqu'à ce qu'on la range : mégaphone, croix, Échap ou un appui à côté
+    m.addEventListener('click', () => { montrer(!el.classList.contains('ouverte')); noter(); });
+    x.addEventListener('click', () => { montrer(false); noter(); m.focus({ preventScroll: true }); });
+    txt.addEventListener('click', noter);
+    document.addEventListener('click', (e) => { if (!el.contains(e.target)) montrer(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el.classList.contains('ouverte')) montrer(false); });
   }).catch(() => {});
 })();

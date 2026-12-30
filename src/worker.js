@@ -2106,12 +2106,13 @@ async function recevoirMail(message, env) {
     }
   } catch (e) {
     // Gardé pour l'admin ; l'erreur remonte, donc le serveur de l'expéditeur réessaiera plus tard (rien n'est perdu)
-    await ecrireReglage(env, 'alias_erreur', JSON.stringify({ quand: now, adresse, message: String((e && e.message) || e).slice(0, 200) }));
+    await ecrireReglage(env, 'alias_erreur', JSON.stringify({ quand: now, adresse, livraison: a.livraison, message: String((e && e.message) || e).slice(0, 200) }));
     throw e;
   }
   await env.DB.batch([
     env.DB.prepare('UPDATE alias SET recus = recus + 1, dernier = ? WHERE nom = ?').bind(now, a.nom),
-    env.DB.prepare("DELETE FROM reglages WHERE cle = 'alias_erreur'")
+    // L'alerte ne s'efface qu'après une livraison réussie du même type : un mail rangé dans la boîte ne prouve pas que le transfert remarche
+    env.DB.prepare("DELETE FROM reglages WHERE cle = 'alias_erreur' AND COALESCE(json_extract(valeur, '$.livraison'), 'transfert') = ?").bind(a.livraison)
   ]);
 }
 
