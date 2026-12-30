@@ -264,8 +264,8 @@
   @keyframes tourne { to { rotate: 360deg; } }
 
   @media (max-width: 600px) {
-    .postale { width: 52vw; }
-    .p1 { left: 3%; top: 5%; } .p2 { right: 3%; top: 17%; } .p3 { left: 14%; right: auto; bottom: 26%; }
+    .postale { width: 40vw; margin: 0; padding: 7px 7px 0; box-shadow: 0 10px 22px rgba(0,0,0,.3); } .postale .note { font-size: clamp(.85rem, 4vw, 1.05rem); white-space: nowrap; }
+    .p1 { left: 4%; top: 10%; } .p2 { right: 4%; top: 17%; } .p3 { left: 20%; right: auto; bottom: max(27%, 195px); }
     .ile-mot { inset: 0 0 8%; font-size: 34vw; }
     .ile-texte { max-width: none; left: 6%; right: 6%; bottom: calc(env(safe-area-inset-bottom) + 72px); font-size: 1rem; }
     .progression { display: none; }
@@ -652,8 +652,11 @@
   const soir = $('#soir'), scSoir = $('#soir-scene'), phrases = $$('.phrase'), boutonsSoir = $('#soir-boutons');
   const fin = $('#fin'), finMot = $('#fin-mot');
   let vitesse = 0, dernierY = scrollY, aFaire = true;
-  const racine = document.documentElement; let finGelee = 0;
-  addEventListener('scroll', () => { clearTimeout(finGelee); finGelee = setTimeout(() => racine.style.setProperty('--gelee', 0), 90); }, { passive: true });
+  // La « gelée » et le va'a sont réglés sur leurs propres éléments : posés sur <html>, ils faisaient recalculer toute la page à chaque image
+  const progression = $('.progression'), titresGelee = matchMedia('(pointer: fine)').matches ? $$('.hero-titre, .ile-mot, .tour-titre, .fin-mot') : [];
+  const geler = (v) => titresGelee.forEach(t => t.style.setProperty('--gelee', v));
+  let finGelee = 0;
+  if (titresGelee.length) addEventListener('scroll', () => { clearTimeout(finGelee); finGelee = setTimeout(geler, 90, 0); }, { passive: true });
   const filante = $('#filante'); let prochaineFilante = 0;
 
   const progresEpingle = (el) => { const r = el.getBoundingClientRect(); return clamp(-r.top / (r.height - innerHeight)); };
@@ -663,10 +666,10 @@
     aFaire = false;
     const vh = innerHeight, vw = innerWidth, y = scrollY;
     vitesse = vitesse * 0.85 + (y - dernierY) * 0.15; dernierY = y;
-    racine.style.setProperty('--gelee', clamp(Math.abs(vitesse) * 0.0045, 0, 0.13).toFixed(3));
+    geler(clamp(Math.abs(vitesse) * 0.0045, 0, 0.13).toFixed(3));
 
     // Progression globale (le va'a)
-    document.documentElement.style.setProperty('--prog', clamp(y / (document.documentElement.scrollHeight - vh)).toFixed(4));
+    progression.style.setProperty('--prog', clamp(y / (document.documentElement.scrollHeight - vh)).toFixed(4));
 
     // 1. Hero : les lettres s'envolent, la courbe se creuse
     const ph = clamp(y / vh);
@@ -841,10 +844,12 @@
       const bloc = document.querySelector(`[data-photo="${slot}"]`); if (!bloc) return;
       const ancien = bloc.querySelector(':scope > svg'); if (!ancien) return;
       const cadre = document.createElement('span'); cadre.className = 'photo-perso';
-      const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = src;
+      const img = new Image(); img.alt = '';
+      // Une version réduite suffit : 640 px pour les cartes postales du téléphone, 1200 px ailleurs
+      img.src = src + (src.includes('?') ? '&' : '?') + 'l=' + (slot[0] === 'p' && innerWidth <= 600 ? 640 : 1200);
       if (window.CADRE) CADRE.appliquer(img, d.cadres && d.cadres[slot]);
       cadre.append(img);
-      img.onload = () => ancien.replaceWith(cadre);
+      img.decode().then(() => ancien.replaceWith(cadre)).catch(() => {});
     });
   }).catch(() => {});
 

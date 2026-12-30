@@ -613,6 +613,21 @@ button,a.btn{font:inherit;font-weight:600;min-height:48px;width:100%;border:0;bo
   { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
 
+// Deux largeurs seulement : chaque photo ne compte que deux fois dans les 5 000 réductions gratuites par mois
+const LARGEURS_PHOTO = [640, 1200];
+async function photoReduite(request, env, ctx, f, largeur) {
+  const cle = new Request(`${new URL(request.url).origin}/f/${f.id}?l=${largeur}&v=${f.taille}`), cache = caches.default;
+  const deja = await cache.match(cle);
+  if (deja) return deja;
+  const obj = await env.FICHIERS.get(f.cle);
+  if (!obj) return null;
+  const image = (await env.IMAGES.input(obj.body).transform({ width: largeur, fit: 'scale-down' }).output({ format: 'image/webp', quality: 80 })).response();
+  if (!image.ok) return null;
+  const r = new Response(image.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff', vary: 'Sec-Fetch-Dest, Accept' } });
+  ctx.waitUntil(cache.put(cle, r.clone()));
+  return r;
+}
+
 async function servirFichier(request, env, ctx, id) {
   if (!env.FICHIERS) return pageSimple('Bientôt', '<p>Le stockage de fichiers n\'est pas encore activé.</p>', 503);
   const f = await env.DB.prepare('SELECT * FROM fichiers WHERE id = ?').bind(id).first();
@@ -646,6 +661,13 @@ async function servirFichier(request, env, ctx, id) {
   const navigation = request.method === 'GET' && !protege && !params.has('raw') && !params.has('dl')
     && (dest === 'document' || (!dest && (request.headers.get('accept') || '').includes('text/html')));
   if (navigation) return await apercuFichier(request, env, f);
+
+  // ?l=640 ou ?l=1200 : la même photo en réduit, pour l'accueil. Si la réduction n'est pas possible, la photo d'origine part à la place
+  const largeur = LARGEURS_PHOTO.find(l => String(l) === params.get('l'));
+  if (largeur && request.method === 'GET' && env.IMAGES && fichierPublic(f) && !f.expire && !f.album && !fichiersCharlize(ch).has(id) && /^image\/(jpeg|png|webp)$/.test(f.type)) {
+    const petite = await photoReduite(request, env, ctx, f, largeur).catch(() => null);
+    if (petite) { ctx.waitUntil(compterTelechargement(env, id)); return petite; }
+  }
 
   const avecPlage = !protege && request.headers.has('range');
   const obj = await env.FICHIERS.get(f.cle, avecPlage ? { range: request.headers } : undefined);
