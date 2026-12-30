@@ -25,8 +25,9 @@
 <style>
   /*
     IDÉE : les pages d'un carnet de voyage — des photos tirées sur papier, scotchées de travers.
-    COULEURS : lagon turquoise en fond, papier blanc, rouge tifaifai pour le titre.
+    COULEURS : lagon turquoise en fond, papier blanc, vert mape pour le titre, rouge tifaifai en petites touches.
     TYPO : Anybody (titre), Caveat (légendes manuscrites), Instrument Sans (texte).
+    MISE EN PAGE : des rangées de 2 à 4 photos de même hauteur (1 ou 2 sur téléphone), pour garder chaque photo entière.
     MOUVEMENT : chaque photo tombe et se pose quand elle arrive à l'écran.
   */
   :root { --lagon: #2EC4C6; --mape: #0D4D3A; --rouge: #B3212E; --papier: #FFFDF8; --encre: #14261F; --menu-fond: #FFFDF8; --menu-texte: #B3212E; }
@@ -40,13 +41,14 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.009' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='2.4'%3E%3CfeDistantLight azimuth='50' elevation='58'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
     background-size: 600px 600px; }
 
-  header { position: relative; padding: clamp(80px, 14vh, 140px) 6vw 30px; }
+  header { position: relative; padding: clamp(84px, 13vh, 130px) 6vw 20px; }
   .retour { position: absolute; top: 20px; left: max(16px, 3vw); color: var(--mape); text-decoration: none; font-size: 1.5rem; }
-  h1 { margin: 0; color: var(--rouge); font-size: clamp(4rem, 17vw, 12rem); line-height: .82; }
+  h1 { margin: 0; color: var(--mape); font-size: clamp(5.6rem, min(25vw, 42svh), 21rem); line-height: .8; }
   h1 span { display: inline-block; animation: tombe .9s cubic-bezier(.2,1.35,.4,1) both; }
   @keyframes tombe { from { transform: translateY(-80vh) rotate(-20deg); } }
-  .sous { margin: 14px 0 0; color: var(--mape); font-size: clamp(1.4rem, 3.5vw, 2rem); rotate: -2deg; }
-  .nombre { display: inline-block; margin: 18px 0 0; padding: .25rem .8rem; border-radius: 999px; background: rgba(255, 253, 248, .55); color: var(--mape); font-weight: 600; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+  .sous { margin: 0; color: var(--mape); font-size: clamp(1.5rem, 3.2vw, 2.3rem); line-height: 1.15; rotate: -2deg; text-wrap: balance; }
+  .nombre { display: inline-block; margin: 0; padding: .4rem .8rem; border-radius: 4px; rotate: 3deg; background: var(--rouge); color: var(--papier); font-weight: 600; font-size: 1rem; font-variant-numeric: tabular-nums; box-shadow: 0 8px 18px rgba(0, 60, 70, .28); }
+  .sous-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin-top: clamp(14px, 2.4vw, 28px); }
   ::selection { background: var(--rouge); color: var(--papier); }
   html { scrollbar-color: var(--mape) var(--lagon); }
 
@@ -58,9 +60,21 @@
   .une .photo figcaption { font-size: 1.7rem; padding: 8px 4px 14px; }
   .une .scotch { width: 120px; }
 
-  .mur { columns: 4 210px; column-gap: clamp(20px, 3vw, 40px); padding: 30px 6vw 120px; max-width: 1500px; margin: 0 auto; }
+  /* Chaque rangée : la largeur de chaque photo suit son format, donc toutes ont la même hauteur (72 % de l'écran au plus) */
+  .mur { padding: 30px 6vw 100px; max-width: 1560px; margin: 0 auto; display: grid; gap: clamp(26px, 4vw, 54px); --ecart: clamp(18px, 3vw, 44px); }
+  .rangee { display: flex; align-items: center; justify-content: center; gap: var(--ecart); width: 100%; margin: 0 auto; max-width: calc(var(--somme, 3) * min(64svh, 520px) + (var(--ecart) + 20px) * var(--n)); }
+  .rangee .photo { flex: var(--ratio, .8) 1 0; margin: 0; }
+  .rangee .photo:nth-child(even) { translate: 0 clamp(8px, 1.4vw, 20px); }
+  @media (max-width: 700px) {
+    .mur { padding: 20px 18px 90px; --ecart: 14px; gap: 30px; }
+    .une { padding: 24px 18px 0; }
+    .rangee .photo { padding: 7px 7px 0; }
+    .rangee .photo figcaption { font-size: 1.2rem; line-height: 1.15; padding: 6px 2px 9px; }
+    .rangee .scotch { width: 66px; height: 22px; }
+    .rangee[data-n="1"] .photo { padding: 10px 10px 0; }
+  }
   .photo {
-    break-inside: avoid; margin: 0 0 clamp(28px, 4vw, 48px); position: relative;
+    position: relative;
     background: var(--papier); padding: 10px 10px 0; border-radius: 3px; box-shadow: 0 16px 34px rgba(0, 60, 70, .3);
     cursor: zoom-in; opacity: 0; transform: translateY(-60px) rotate(var(--r0, -8deg)) scale(.9);
     transition: transform .8s cubic-bezier(.2,1.3,.4,1), opacity .4s ease;
@@ -86,7 +100,7 @@
   .vide p { margin: 0 0 12px; font-size: 1.5rem; line-height: 1.2; }
   .vide a { color: var(--rouge); font-weight: 600; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 1rem; }
 
-  footer { background: var(--mape); color: var(--papier); text-align: center; padding: 50px 20px 40px; border-radius: 50% 50% 0 0 / 6vw 6vw 0 0; }
+  footer { position: relative; background: var(--mape); color: var(--papier); text-align: center; padding: 50px 20px 40px; border-radius: 50% 50% 0 0 / 6vw 6vw 0 0; }
   footer a { color: var(--papier); font-weight: 600; }
 
   /* Visionneuse */
@@ -122,8 +136,8 @@
 <header>
   <a class="retour d" href="./">Landry</a>
   <h1 class="d" aria-label="Galerie"><span aria-hidden="true">Galerie</span></h1>
-  <p class="sous note">mes photos de Tahiti, scotchées une par une</p>
-  <p class="nombre" id="nombre" hidden></p>
+  <div class="sous-titre"><p class="sous note">mes photos de Tahiti, scotchées une par une</p>
+  <p class="nombre" id="nombre" hidden></p></div>
 </header>
 
 <main>
@@ -137,8 +151,8 @@
 </main>
 
 <footer>
-  <p><a href="./">Accueil</a> · <a href="/liens">Mes liens</a></p>
-  <p style="opacity:.8;font-size:.875rem">© <span id="annee">2026</span> Landry · Tahiti · <a href="mentions.html">Mentions légales</a></p>
+  <p><a href="./">Accueil</a> · <a href="/plongee">Plongée</a> · <a href="/liens">Mes liens</a></p>
+  <p style="font-size:.875rem">© <span id="annee">2026</span> Landry · Tahiti · <a href="mentions.html">Mentions légales</a></p>
 </footer>
 
 <dialog id="visionneuse" aria-label="Photo en grand">
@@ -214,25 +228,39 @@
     const fiche = (p, i) => {
       // La photo à la une reste presque droite ; les autres sont scotchées de travers
       const r = i === 0 ? -1 : ((i * 37) % 9) - 4, r0 = r * 3 - 6, rs = ((i * 53) % 11) - 5;
-      return `<figure class="photo" style="--r:${r}deg;--r0:${r0}deg;--rs:${rs}deg">
+      return `<figure class="photo" style="--ratio:${CADRE.ratio(p.cadre)};--r:${r}deg;--r0:${r0}deg;--rs:${rs}deg">
         <span class="scotch"></span>
-        <span class="cadre" style="--ratio:${CADRE.ratio(p.cadre)}"><img src="${p.url}" alt="${echappe(p.legende)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async" data-i="${i}"></span>
+        <span class="cadre"><img src="${p.url}" alt="${echappe(p.legende)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async" data-i="${i}"></span>
         <figcaption class="note">${echappe(p.legende)}</figcaption>
         <button data-i="${i}" aria-label="Agrandir ${echappe(p.legende || 'la photo')}"></button>
       </figure>`;
     };
     // La première photo (dans l'ordre choisi dans l'admin) passe à la une, en grand
     $('#une').innerHTML = fiche(photos[0], 0);
-    $('#mur').innerHTML = photos.slice(1).map((p, i) => fiche(p, i + 1)).join('');
+    // Les autres en rangées : 3 puis 4 sur ordinateur, 2 puis 1 sur téléphone (jamais une photo seule à la fin sur ordinateur)
+    const petit = matchMedia('(max-width: 700px)');
+    const enRangees = () => {
+      const motif = petit.matches ? [2, 1] : innerWidth < 1100 ? [2, 3] : [3, 4], reste = photos.map((p, i) => [p, i]).slice(1), rangees = [];
+      for (let k = 0; reste.length; k++) { let n = motif[k % 2]; if (!petit.matches && reste.length - n === 1) n += n > 3 ? -1 : 1; rangees.push(reste.splice(0, n)); }
+      $('#mur').innerHTML = rangees.map(r => `<div class="rangee" data-n="${r.length}" style="--n:${r.length};--somme:${r.reduce((s, [p]) => s + CADRE.ratio(p.cadre), 0).toFixed(3)}">${r.map(([p, i]) => fiche(p, i)).join('')}</div>`).join('');
+    };
+    enRangees();
     const nb = $('#nombre'); nb.textContent = `${photos.length} photo${photos.length > 1 ? 's' : ''}`; nb.hidden = false;
-    document.querySelectorAll('.photo').forEach(f => poser.observe(f));
-    document.querySelectorAll('.cadre img').forEach(img => {
+    const preparer = (zone) => { zone.querySelectorAll('.photo').forEach(f => poser.observe(f));
+    zone.querySelectorAll('.cadre img').forEach(img => {
       const p = photos[+img.dataset.i];
       CADRE.appliquer(img, p.cadre);
       // Format d'origine : le cadre prend la forme de la photo dès qu'on connaît sa taille
-      const forme = () => { if (!p.cadre || !CADRE.FORMATS[p.cadre.a]) img.parentNode.style.setProperty('--ratio', CADRE.ratio(p.cadre, img.naturalWidth, img.naturalHeight)); };
+      const forme = () => {
+        const photo = img.closest('.photo'), rangee = img.closest('.rangee');
+        photo.style.setProperty('--ratio', CADRE.ratio(p.cadre, img.naturalWidth, img.naturalHeight).toFixed(4));
+        if (rangee) rangee.style.setProperty('--somme', [...rangee.children].reduce((s, f) => s + (parseFloat(f.style.getPropertyValue('--ratio')) || .8), 0).toFixed(3));
+      };
       if (img.complete && img.naturalWidth) forme(); else img.addEventListener('load', forme, { once: true });
-    });
+    }); };
+    preparer($('main'));
+    // Tourner le téléphone ou changer la largeur refait les rangées
+    [petit, matchMedia('(max-width: 1099px)')].forEach(m => m.addEventListener('change', () => { enRangees(); preparer($('#mur')); }));
     $('main').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) ouvrir(+b.dataset.i); });
     depuisAdresse();
   }).catch(() => { $('#vide').hidden = false; });

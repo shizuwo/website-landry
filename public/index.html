@@ -149,12 +149,12 @@
   .scene { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 
   /* ================= 3. MON ÎLE ================= */
-  .s-ile { height: 330vh; }
+  .s-ile { height: 270vh; }
   .s-ile .scene { background: var(--tahiti-fond); }
-  .ile-mot { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--tahiti-mot); font-size: clamp(5rem, 25vw, 19rem); line-height: 1; white-space: nowrap; }
+  .ile-mot { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--tahiti-mot); font-size: clamp(5rem, 29vw, 25rem); line-height: 1; white-space: nowrap; }
   .ile-mot .l { will-change: transform, opacity; }
   .postale {
-    position: absolute; z-index: 2; width: clamp(140px, 24vw, 290px);
+    position: absolute; z-index: 2; width: clamp(150px, min(27vw, 46svh), 440px);
     background: var(--papier); padding: 9px 9px 0; border-radius: 4px;
     box-shadow: 0 18px 40px rgba(0,0,0,.35); will-change: transform;
   }
@@ -165,10 +165,10 @@
   .postale { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: scale .2s ease, box-shadow .2s ease; }
   .postale.tenue { cursor: grabbing; z-index: 4; scale: 1.06; box-shadow: 0 30px 60px rgba(0,0,0,.45); }
   .postale img, .postale svg { pointer-events: none; -webkit-user-drag: none; }
-  .p1 { left: 5%; top: 9%; }
-  .p2 { right: 6%; top: 7%; }
-  .p3 { right: 9%; bottom: 7%; }
-  .ile-texte { position: absolute; left: 6%; bottom: 8%; z-index: 3; max-width: min(32ch, 52vw); margin: 0; color: var(--papier); font-size: clamp(.95rem, 1.6vw, 1.15rem); opacity: 0; }
+  .p1 { left: 4%; top: 7%; }
+  .p2 { right: 9%; top: 4%; }
+  .p3 { right: 4%; bottom: 4%; }
+  .ile-texte { position: absolute; left: 6%; bottom: 8%; z-index: 3; max-width: min(36ch, 44vw); margin: 0; color: var(--papier); font-size: clamp(1.0625rem, 1.7vw, 1.35rem); line-height: 1.5; text-wrap: pretty; opacity: 0; }
   .ile-texte b { color: var(--tahiti-gras); }
 
   /* ================= 4. MON TAHITI (horizontal) ================= */
@@ -264,9 +264,10 @@
   @keyframes tourne { to { rotate: 360deg; } }
 
   @media (max-width: 600px) {
-    .postale { width: 40vw; }
-    .p1 { left: 3%; top: 12%; } .p2 { right: 3%; top: 6%; } .p3 { right: 4%; bottom: 25%; }
-    .ile-texte { max-width: none; left: 6%; right: 6%; bottom: 5%; }
+    .postale { width: 52vw; }
+    .p1 { left: 3%; top: 5%; } .p2 { right: 3%; top: 17%; } .p3 { left: 14%; right: auto; bottom: 26%; }
+    .ile-mot { inset: 0 0 8%; font-size: 34vw; }
+    .ile-texte { max-width: none; left: 6%; right: 6%; bottom: calc(env(safe-area-inset-bottom) + 72px); font-size: 1rem; }
     .progression { display: none; }
   }
 
@@ -400,9 +401,9 @@
   <section class="pin s-ile" id="ile" aria-labelledby="titre-ile">
     <div class="scene">
       <h2 class="ile-mot d" id="titre-ile" aria-label="Tahiti"><span aria-hidden="true" data-txt="ile_mot">Tahiti</span></h2>
-      <figure class="postale p1" data-photo="p1" data-from="-70,-40,-28" data-rot="-7" data-start=".32"><span class="scotch"></span><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#illu-lagon"/></svg><figcaption class="note" data-txt="p1_legende">le lagon, 7h du matin</figcaption></figure>
-      <figure class="postale p2" data-photo="p2" data-from="70,-50,30" data-rot="6" data-start=".44"><span class="scotch"></span><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#illu-tiare"/></svg><figcaption class="note" data-txt="p2_legende">la tiare du jardin</figcaption></figure>
-      <figure class="postale p3" data-photo="p3" data-from="60,70,-24" data-rot="-4" data-start=".56"><span class="scotch"></span><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#illu-coucher"/></svg><figcaption class="note" data-txt="p3_legende">fin de journée</figcaption></figure>
+      <figure class="postale p1" data-photo="p1" data-from="-70,-40,-28" data-rot="-6" data-start=".08"><span class="scotch"></span><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#illu-lagon"/></svg><figcaption class="note" data-txt="p1_legende">le lagon, 7h du matin</figcaption></figure>
+      <figure class="postale p2" data-photo="p2" data-from="70,-50,30" data-rot="5" data-start=".22"><span class="scotch"></span><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#illu-tiare"/></svg><figcaption class="note" data-txt="p2_legende">la tiare du jardin</figcaption></figure>
+      <figure class="postale p3" data-photo="p3" data-from="60,70,-24" data-rot="-3" data-start=".38"><span class="scotch"></span><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#illu-coucher"/></svg><figcaption class="note" data-txt="p3_legende">fin de journée</figcaption></figure>
       <p class="ile-texte" id="ile-texte" data-txt="ile_texte">Ia ora na, moi c'est <b>Landry</b> ! Je vis à <b>Tahiti</b>, entre le lagon et la montagne. Ici, je partage mes balades, mes plongées et les petits moments qui font la vie au <b>fenua</b>. Installe-toi, descends doucement 🌺</p>
     </div>
   </section>
@@ -676,11 +677,10 @@
 
 
     // 3. Mon île : les lettres se rassemblent, les cartes postales se posent
-    const pi = progresEpingle(ile), a = ease(clamp(pi / 0.4));
+    const pi = progresEpingle(ile), a = ease(clamp((pi + .06) / 0.36));
     ileLettres.forEach(l => {
       const k = 1 - a;
       l.style.transform = `translate3d(${(l.dataset.x * k).toFixed(2)}vw, ${(l.dataset.y * k).toFixed(2)}vh, 0) rotate(${(l.dataset.r * k).toFixed(1)}deg) scale(${(1 + (l.dataset.s - 1) * k).toFixed(3)})`;
-      l.style.opacity = (0.25 + 0.75 * a).toFixed(3);
     });
     postales.forEach(c => {
       const [fx, fy, fr] = c.dataset.from.split(',').map(Number);
@@ -688,8 +688,9 @@
       c.style.transform = `translate3d(${(fx * k).toFixed(2)}vw, ${(fy * k).toFixed(2)}vh, 0) rotate(${(+c.dataset.rot + fr * k).toFixed(1)}deg)`;
       c.classList.toggle('colle', b > 0.8);
     });
-    ileTexte.style.opacity = clamp((pi - 0.74) / 0.12).toFixed(3);
-    ileTexte.style.transform = `translateY(${((1 - clamp((pi - 0.74) / 0.12)) * 20).toFixed(1)}px)`;
+    const pTexte = clamp((pi - 0.56) / 0.12);
+    ileTexte.style.opacity = pTexte.toFixed(3);
+    ileTexte.style.transform = `translateY(${((1 - pTexte) * 20).toFixed(1)}px)`;
 
     // 4. Mon Tahiti : défilement horizontal + cartes qui tanguent
     const pt = progresEpingle(tour);

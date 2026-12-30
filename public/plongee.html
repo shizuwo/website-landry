@@ -30,8 +30,11 @@
     --lagon: #2EC4C6; --mape: #0D4D3A; --soleil: #FFC93C; --rouge: #B3212E; --papier: #FFFDF8; --encre: #14261F;
     --ardoise: #F3FAF9; --nuit: #071A33;
     --menu-fond: #FFFDF8; --menu-texte: #0E5A66;
-    --eau: #6FD3D3;
+    --eau: #148B98;
+    --ligne: max(47svh, 270px);   /* la ligne d'eau de l'arrivée : « Carnet de » au-dessus, « plongée » en dessous */
+    --bord-g: max(70px, 8vw); --bord-d: max(18px, 6vw);
   }
+  @media (max-width: 700px) { :root { --bord-g: 24px; --bord-d: 20px; } }
   * { box-sizing: border-box; }
   html { overflow-x: clip; scrollbar-color: var(--soleil) var(--nuit); }
   body { margin: 0; color: #fff; background: var(--nuit); font: 400 17px/1.55 "Instrument Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
@@ -44,7 +47,7 @@
 
   /* L'eau : sa couleur suit la profondeur (JS), avec des rayons de soleil près de la surface */
   .eau { position: fixed; inset: 0; z-index: -2; background: var(--eau); transition: background-color .2s linear; }
-  .rayons { position: fixed; inset: -10% -20% auto; height: 90vh; z-index: -1; pointer-events: none; opacity: var(--rayons, 1);
+  .rayons { position: fixed; inset: 0 -20% auto; height: 100vh; z-index: -1; pointer-events: none; opacity: var(--rayons, 1);
     background: repeating-linear-gradient(100deg, rgba(255,255,255,0) 0 7%, rgba(255,255,255,.16) 9%, rgba(255,255,255,0) 12% 19%);
     -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); animation: ondoie 9s ease-in-out infinite alternate; }
   @keyframes ondoie { to { transform: translateX(4%) skewX(-4deg); } }
@@ -55,32 +58,45 @@
 
   /* Jauge de profondeur, comme un ordinateur de plongée */
   .jauge { position: fixed; left: max(10px, 2vw); top: 50%; translate: 0 -50%; z-index: 20; display: flex; align-items: center; gap: 10px; pointer-events: none; }
-  .jauge-tube { position: relative; width: 4px; height: 44vh; border-radius: 4px; background: rgba(255,255,255,.22); }
+  .jauge-tube { position: relative; width: 4px; height: 44vh; border-radius: 4px; background: rgba(7,26,51,.35); }
   .jauge-tube b { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--p, 0) * 100%); border-radius: 4px; background: var(--soleil); }
   .jauge-valeur { font: 600 .9375rem/1 "Instrument Sans", sans-serif; font-variant-numeric: tabular-nums; background: rgba(7,26,51,.55); padding: .35rem .55rem; border-radius: 8px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-  @media (max-width: 700px) { .jauge-tube { height: 30vh; } }
+  /* Sur téléphone : un simple filet au bord de l'écran, et la profondeur dans le coin, sans toucher au texte */
+  @media (max-width: 700px) {
+    .jauge { left: 0; top: 0; bottom: 0; translate: none; }
+    .jauge-tube { position: absolute; left: 0; top: 0; height: 100%; border-radius: 0; }
+    .jauge-tube b { border-radius: 0 0 4px 4px; }
+    .jauge-valeur { position: absolute; left: 14px; bottom: calc(env(safe-area-inset-bottom) + 14px); white-space: nowrap; padding: .6rem .8rem; background: rgba(7,26,51,.78); }
+  }
 
   .retour { position: absolute; top: 18px; left: max(16px, 3vw); z-index: 3; color: var(--nuit); text-decoration: none; font-size: 1.5rem; }
-  main { position: relative; padding: 0 max(18px, 6vw) 0 max(70px, 8vw); }
+  main { position: relative; padding: 0 var(--bord-d) 0 var(--bord-g); }
 
   /* ================= Surface ================= */
-  .surface { position: relative; min-height: 100svh; display: grid; place-content: center; text-align: center; color: var(--nuit); padding: 14vh 0 18vh; }
-  .surface h1 { margin: 0; font-size: clamp(4rem, 15vw, 13rem); line-height: .82; }
-  .surface h1 span { display: block; }
-  .surface h1 .bas { color: #fff; text-shadow: 0 4px 0 rgba(7,26,51,.18); }
-  .surface .sous { margin: 1.2rem 0 0; font-size: clamp(1.4rem, 3vw, 2rem); rotate: -2deg; }
-  .descends { position: absolute; left: 50%; bottom: 7vh; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: 1.3rem; }
-  .descends svg { width: 28px; height: 44px; animation: bob 1.6s ease-in-out infinite; }
+  .surface { position: relative; min-height: 100svh; margin: 0 calc(-1 * var(--bord-d)) 0 calc(-1 * var(--bord-g)); padding: 0 16px 17vh; text-align: center; color: #fff; }
+  .surface h1 { margin: 0; font-size: clamp(4rem, min(20vw, 25svh), 15rem); line-height: .82; display: grid; grid-template-rows: var(--ligne) auto; }
+  .surface h1 .haut { align-self: end; color: var(--nuit); padding-bottom: .1em; }
+  .surface h1 .bas { padding-top: .24em; }
+  .surface .sous { margin: 1.1rem 0 0; font-size: clamp(1.4rem, 3vw, 2rem); rotate: -2deg; }
+  /* Le ciel au-dessus de l'eau, et le soleil à moitié plongé dedans */
+  .ciel-surface { position: absolute; inset: 0 0 auto; height: var(--ligne); overflow: hidden; z-index: -1; background: linear-gradient(#A9E3EA, #FBF3DC); }
+  .ciel-surface i { position: absolute; left: 76%; bottom: 0; width: clamp(110px, 17vw, 230px); aspect-ratio: 1; border-radius: 50%; background: var(--soleil); translate: -50% 42%; }
+  .vague { position: absolute; left: 0; right: 0; top: calc(var(--ligne) - 21px); height: 22px; z-index: -1; overflow: hidden; pointer-events: none; }
+  .vague svg { position: absolute; left: 0; bottom: 0; width: max(200%, 1600px); height: 100%; animation: houle 16s linear infinite; }
+  .vague path { fill: var(--eau); }
+  @keyframes houle { to { transform: translateX(-50%); } }
+  .descends { margin: 0; position: absolute; left: 50%; bottom: 3vh; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: 1.3rem; }
+  .descends svg { width: 24px; height: 36px; animation: bob 1.6s ease-in-out infinite; }
   @keyframes bob { 50% { transform: translateY(8px); } }
 
   section { max-width: 1100px; margin: 0 auto; padding: 14vh 0; }
   h2 { margin: 0 0 .3em; font-size: clamp(2.6rem, 8vw, 5.5rem); line-height: .88; }
-  h2 + .note { margin: 0 0 2.2rem; font-size: clamp(1.3rem, 2.4vw, 1.7rem); opacity: .9; rotate: -1deg; }
+  h2 + .note { margin: 0 0 2.2rem; font-size: clamp(1.4rem, 2.4vw, 1.7rem); rotate: -1deg; transform-origin: 0 50%; }
 
   /* ================= Chiffres ================= */
   .chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(12px, 3vw, 40px); margin: 0; }
   .chiffres div { margin: 0; }
-  .chiffres dt { font-size: .9375rem; opacity: .85; }
+  .chiffres dt { font-size: 1rem; }
   .chiffres dd { margin: 0; font-size: clamp(3rem, 9vw, 6.5rem); line-height: .9; color: var(--soleil); font-variant-numeric: tabular-nums; }
   .chiffres dd small { font-size: .35em; margin-left: .1em; color: #fff; text-transform: none; }
   @media (max-width: 700px) { .chiffres { grid-template-columns: 1fr 1fr; row-gap: 28px; } }
@@ -92,10 +108,10 @@
   .badge .ecusson { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 2.1rem; line-height: 1;
     background: radial-gradient(circle at 35% 30%, #FFE28A, var(--soleil) 55%, #D99A12); box-shadow: 0 0 0 4px rgba(255,255,255,.9), 0 0 0 7px var(--soleil), 0 10px 24px rgba(0,0,0,.3); }
   .badge b { font-size: .98rem; line-height: 1.15; }
-  .badge small { font-size: .8125rem; opacity: .8; }
+  .badge small { font-size: .8125rem; }
   .badge.bloque { background: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); }
   .badge.bloque .ecusson { background: rgba(255,255,255,.08); box-shadow: 0 0 0 2px rgba(255,255,255,.3); filter: grayscale(1); opacity: .45; }
-  .badge.bloque b { opacity: .6; font-weight: 600; }
+  .badge.bloque b { opacity: .85; font-weight: 600; }
   .badge .barre { width: 70%; height: 5px; border-radius: 5px; background: rgba(255,255,255,.18); overflow: hidden; }
   .badge .barre i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--soleil); border-radius: 5px; }
   .badge.nouveau .ecusson { animation: brille 2.4s ease-in-out infinite; }
@@ -125,14 +141,22 @@
   .carte-iles { position: relative; border-radius: 28px; overflow: hidden; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
   .carte-iles svg { display: block; width: 100%; height: auto; }
   .ile-forme { fill: #1F7A4D; stroke: #8FE3D6; stroke-width: 7; stroke-opacity: .45; paint-order: stroke; }
-  .ile-nom { font: 600 30px "Caveat", cursive; fill: #fff; opacity: .9; }
+  .ile-nom { font-family: "Caveat", cursive; font-weight: 600; fill: #fff; text-anchor: middle; }
+  /* Sur la carte : le point exact, et une épingle numérotée écartée des autres. Les noms sont dans la liste à côté. */
+  .spots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); align-items: center; }
   .spot { cursor: pointer; }
-  .spot circle.c { fill: var(--soleil); stroke: var(--nuit); stroke-width: 3; }
-  .spot circle.o { fill: none; stroke: var(--soleil); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: onde 2.4s ease-out infinite; }
-  @keyframes onde { from { transform: scale(1); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
-  .spot text { font: 600 19px "Instrument Sans", sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(7,26,51,.75); stroke-width: 5px; stroke-linejoin: round; }
-  .spot:hover circle.c, .spot:focus-visible circle.c { fill: #fff; }
-  .spot:focus-visible { outline: none; }
+  .spot line { stroke: #fff; stroke-opacity: .7; }
+  .spot .vrai { fill: #fff; }
+  .spot .c { fill: var(--soleil); stroke: var(--nuit); transition: fill .2s; }
+  .spot text { font: 900 1px "Anybody", sans-serif; font-variation-settings: "wdth" 80; fill: var(--nuit); text-anchor: middle; dominant-baseline: central; }
+  .spot:hover .c, .spot.montre .c { fill: #fff; }
+  .liste-spots { list-style: none; margin: 0; padding: 14px; display: grid; gap: 2px; }
+  .liste-spots button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: .75rem; min-height: 48px; padding: .4rem .7rem; border-radius: 12px; cursor: pointer; font-weight: 600; line-height: 1.2; transition: background .2s; }
+  .liste-spots button:hover, .liste-spots li.montre button { background: rgba(255,255,255,.16); }
+  .liste-spots button:focus-visible { outline: 3px solid var(--soleil); outline-offset: -2px; }
+  .liste-spots .d { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--soleil); color: var(--nuit); font-size: 1rem; line-height: 1; }
+  .liste-spots small { margin-left: auto; font-weight: 600; font-size: .9375rem; white-space: nowrap; }
+  @media (max-width: 800px) { .spots { grid-template-columns: 1fr; } .liste-spots { padding: 4px 10px 12px; } }
   .ailleurs { margin: 1rem 0 0; font-size: .9375rem; opacity: .9; }
   .ailleurs button { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .ailleurs button:focus-visible { outline: 2px solid var(--soleil); outline-offset: 2px; }
@@ -149,7 +173,7 @@
 
   /* ================= Le journal : une ardoise par plongée ================= */
   .journal { display: grid; gap: clamp(28px, 5vw, 56px); }
-  .ardoise { position: relative; background: var(--ardoise); color: var(--encre); border-radius: 22px; padding: clamp(18px, 3vw, 30px); box-shadow: 0 22px 50px rgba(0,0,0,.28);
+  .ardoise { --marge: clamp(18px, 3vw, 30px); position: relative; background: var(--ardoise); color: var(--encre); border-radius: 22px; padding: var(--marge); box-shadow: 0 22px 50px rgba(0,0,0,.28);
     scroll-margin-top: 14vh; display: grid; grid-template-columns: 76px 1fr; gap: 0 clamp(16px, 3vw, 28px); }
   .ardoise:nth-child(odd) { rotate: -.6deg; } .ardoise:nth-child(even) { rotate: .5deg; }
   .ardoise:target { box-shadow: 0 0 0 4px var(--soleil), 0 22px 50px rgba(0,0,0,.28); }
@@ -180,11 +204,73 @@
   .partager:disabled { cursor: progress; opacity: .75; }
   .partager svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .milieux { margin: 1.6rem 0 0; font-size: clamp(1.25rem, 2.2vw, 1.5rem); opacity: .9; }
-  .photos { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
-  .photos a { flex: none; width: min(46%, 240px); aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; scroll-snap-align: start; background: #CFE9E6; }
-  .photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale .4s cubic-bezier(.16,1,.3,1); }
-  .photos a:hover img { scale: 1.05; }
-  @media (max-width: 600px) { .ardoise { grid-template-columns: 52px 1fr; } .profond b { font-size: 1.2rem; } }
+  /* Les photos : la première en grand, les suivantes en petit dessous ; toutes s'ouvrent en grand sur place */
+  .photos { display: grid; grid-template-columns: repeat(var(--petites, 1), minmax(0, 1fr)); gap: 4px; border-radius: 14px; overflow: hidden; }
+  .photos button { all: unset; box-sizing: border-box; position: relative; display: block; overflow: hidden; aspect-ratio: 1; background: #CFE9E6; cursor: zoom-in; }
+  .photos button:first-child { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
+  .photos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: scale .6s cubic-bezier(.16,1,.3,1); }
+  .photos button:hover img { scale: 1.04; }
+  .photos button:focus-visible { outline: 4px solid var(--soleil); outline-offset: -4px; }
+  .photos .loupe { position: absolute; right: 12px; bottom: 12px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(7,26,51,.66); color: #fff; transition: background-color .2s; }
+  .photos button:hover .loupe { background: var(--nuit); }
+  .photos .loupe svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .photos .plus { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7,26,51,.6); color: #fff; font-weight: 600; font-size: 1.25rem; }
+
+  /* La photo en grand, par-dessus la page */
+  .vue-photo { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #04101F; color: #fff; touch-action: pinch-zoom; }
+  .vue-photo[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .vue-photo::backdrop { background: #04101F; }
+  .vue-cadre { display: grid; place-items: center; min-height: 0; padding: 68px clamp(12px, 6vw, 84px) 0; }
+  .vue-cadre img { display: block; max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 10px; }
+  .vue-bas { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 16px clamp(16px, 6vw, 84px) calc(env(safe-area-inset-bottom) + 20px); }
+  .vue-bas b { font-size: 1.125rem; }
+  .vue-bas span { color: #B9D3DE; font-size: .9375rem; }
+  .vue-bas p { flex-basis: 100%; margin: 0; }
+  .vue-bas p:empty { display: none; }
+  .vue-compte { position: absolute; top: 24px; left: clamp(16px, 6vw, 84px); margin: 0; color: #B9D3DE; font-weight: 600; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+  .vue-btn { all: unset; box-sizing: border-box; position: absolute; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: rgba(20,54,84,.82); color: #fff; transition: background-color .2s; }
+  .vue-btn:hover { background: #1F5C86; }
+  .vue-btn:focus-visible { outline: 3px solid var(--soleil); outline-offset: 3px; }
+  .vue-btn[hidden] { display: none; }
+  .vue-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .vue-fermer { top: 10px; right: 12px; } .vue-prec { left: 12px; top: 50%; translate: 0 -50%; } .vue-suiv { right: 12px; top: 50%; translate: 0 -50%; }
+  /* Sur téléphone : la photo prend toute la largeur, et les flèches descendent sous elle, près du pouce */
+  @media (max-width: 700px) {
+    .vue-cadre { padding-inline: 0; } .vue-cadre img { border-radius: 0; }
+    .vue-prec, .vue-suiv { top: auto; translate: none; bottom: calc(env(safe-area-inset-bottom) + 18px); } .vue-prec { left: auto; right: 70px; }
+    .vue-bas { padding-right: 134px; min-height: 92px; align-content: center; }
+  }
+  /* La photo grandit depuis sa place dans l'ardoise, et y retourne quand on ferme */
+  ::view-transition-group(photo) { animation-duration: .42s; animation-timing-function: cubic-bezier(.16,1,.3,1); }
+  ::view-transition-old(photo), ::view-transition-new(photo) { width: 100%; height: 100%; object-fit: cover; overflow: clip; }
+  .corps { display: grid; gap: 1.1rem clamp(20px, 3vw, 36px); align-items: start; }
+  @media (max-width: 899px) { .corps .photos { order: -1; } .corps.avec-photos h3 { padding-right: 0; } }   /* la photo d'abord */
+  /* Sur ordinateur, la photo occupe toute la moitié droite de l'ardoise, jusqu'aux bords */
+  @media (min-width: 900px) {
+    .profond { grid-area: 1 / 1 / span 3 / auto; } .corps { grid-area: 1 / 2 / span 3 / auto; }
+    .corps.avec-photos { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); }
+    .corps.avec-photos h3 { padding-right: 0; }
+    .corps .photos { align-self: stretch; margin: calc(var(--marge) * -1) calc(var(--marge) * -1) calc(var(--marge) * -1) 0; min-height: 400px; grid-template-rows: minmax(0, 1fr); border-radius: 0 22px 22px 0; }
+    .photos button:first-child { aspect-ratio: auto; }
+    .photos button:not(:first-child) { aspect-ratio: 4 / 3; }
+  }
+  /* Avec une photo, le numéro se pose dessus et le trou de l'ardoise disparaît */
+  .ardoise:has(.photos)::before { display: none; }
+  @media (min-width: 900px) { .ardoise:has(.photos) .num { z-index: 1; top: 14px; right: 14px; padding: .3rem .7rem .2rem; border-radius: 999px; background: rgba(7,26,51,.66); color: #fff; opacity: 1; } }
+  @media (max-width: 899px) { .ardoise:has(.photos) .num { right: 18px; } }
+  @media (min-width: 701px) and (max-width: 899px) { .corps.avec-photos { padding-top: 24px; } }   /* place du numéro */
+  /* Sur téléphone, la profondeur passe en haut, couchée : le texte garde toute la largeur de l'ardoise */
+  @media (max-width: 700px) {
+    .ardoise { --marge: 18px; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 18px 22px; }
+    .profond { grid-row: auto; }
+    .corps .photos { margin: 0 calc(var(--marge) * -1); border-radius: 0; }   /* d'un bord à l'autre de l'ardoise */
+    .profond { flex-direction: row; align-items: baseline; gap: 6px; padding-right: 74px; }
+    .profond .tube { align-self: center; width: auto; min-height: 0; height: 12px; order: 3; margin-left: 6px; background: linear-gradient(90deg, #BFEAF2, #0B3A5A); }
+    .profond .tube i { top: 0; bottom: 0; right: auto; left: calc(var(--prof) * 100%); width: 3px; height: auto; }
+    .profond b { font-size: 1.5rem; } .profond small { font-size: .875rem; }
+    .ardoise h3 { padding-right: 0; font-size: 2.3rem; }
+    .ardoise .vus li { font-size: .9375rem; }
+  }
 
   .vide { text-align: center; padding: 10vh 0; }
   .vide p { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 1rem; }
@@ -203,7 +289,7 @@
   .monte.vu { opacity: 1; transform: none; }
 
   @media (prefers-reduced-motion: reduce) {
-    .rayons, .bulles i, .descends svg, .spot circle.o, .badge.nouveau .ecusson { animation: none; }
+    .rayons, .bulles i, .descends svg, .vague svg, .badge.nouveau .ecusson { animation: none; }
     .bulles { display: none; }
     .monte { opacity: 1; transform: none; transition: none; }
     .eau { transition: none; }
@@ -215,13 +301,16 @@
 <div class="rayons" aria-hidden="true"></div>
 <div class="bulles" id="bulles" aria-hidden="true"></div>
 
+<div class="ciel-surface" aria-hidden="true"><i></i></div>
+<div class="vague" aria-hidden="true"><svg viewBox="0 0 1600 22" preserveAspectRatio="none"><path d="M0 11 Q50 0 100 11 T200 11 T300 11 T400 11 T500 11 T600 11 T700 11 T800 11 T900 11 T1000 11 T1100 11 T1200 11 T1300 11 T1400 11 T1500 11 T1600 11 V22 H0Z"/></svg></div>
+
 <div class="jauge" aria-hidden="true"><div class="jauge-tube"><b></b></div><span class="jauge-valeur" id="jauge">0 m</span></div>
 
 <a class="retour d" href="/">Landry</a>
 
 <main>
   <header class="surface">
-    <h1 class="d"><span>Carnet de</span><span class="bas">plongée</span></h1>
+    <h1 class="d"><span class="haut">Carnet de</span> <span class="bas">plongée</span></h1>
     <p class="sous note">tout ce que j'ai vu sous la surface de Tahiti</p>
     <p class="descends note">on descend
       <svg viewBox="0 0 28 44" aria-hidden="true"><path d="M14 2v38M5 31l9 10 9-10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -239,6 +328,15 @@
   </footer>
 </main>
 
+<dialog class="vue-photo" id="vue" aria-label="Photo en grand">
+  <div class="vue-cadre" id="vue-cadre"><img id="vue-img" alt=""></div>
+  <div class="vue-bas"><b id="vue-spot"></b><span id="vue-detail"></span><p id="vue-legende"></p></div>
+  <p class="vue-compte" id="vue-compte" aria-live="polite"></p>
+  <button type="button" class="vue-btn vue-prec" id="vue-prec" aria-label="Photo précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+  <button type="button" class="vue-btn vue-suiv" id="vue-suiv" aria-label="Photo suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  <button type="button" class="vue-btn vue-fermer" id="vue-fermer" aria-label="Fermer la photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+</dialog>
+
 <script src="menu.js"></script>
 <script src="especes.js"></script>
 <script>
@@ -253,10 +351,11 @@
   let profondeurMax = 30;
 
   /* ---------- L'eau fonce avec la profondeur ---------- */
-  const STOPS = ['#7FDCDC', '#2EC4C6', '#138A97', '#0E5A78', '#0B3A5A', '#071A33'];
+  // Assez foncée dès les premiers mètres pour que le blanc et le jaune se lisent bien
+  const STOPS = ['#0F7683', '#0D6679', '#0C5470', '#0A3F5F', '#082B4A', '#071A33'], SURFACE = '#148B98';
   const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const melange = (p) => {
-    const n = STOPS.length - 1, x = clamp(p) * n, i = Math.min(Math.floor(x), n - 1), f = x - i, a = hex(STOPS[i]), b = hex(STOPS[i + 1]);
+  const melange = (p, stops = STOPS) => {
+    const n = stops.length - 1, x = clamp(p) * n, i = Math.min(Math.floor(x), n - 1), f = x - i, a = hex(stops[i]), b = hex(stops[i + 1]);
     return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`;
   };
   const racine = document.documentElement, meta = $('meta[name="theme-color"]');
@@ -264,12 +363,14 @@
   const dessiner = () => {
     aFaire = false;
     const p = clamp(scrollY / Math.max(1, racine.scrollHeight - innerHeight));
-    const couleur = melange(p);
+    // D'abord on passe sous la surface (le premier écran), puis on descend jusqu'au fond de la page
+    const vh = innerHeight, entree = clamp(scrollY / (vh * .6)), suite = clamp((scrollY - vh * .6) / Math.max(1, racine.scrollHeight - vh * 1.6));
+    const couleur = entree < 1 ? melange(entree, [SURFACE, STOPS[0]]) : melange(suite);
     racine.style.setProperty('--eau', couleur);
     racine.style.setProperty('--p', p.toFixed(4));
     racine.style.setProperty('--rayons', clamp(1 - p * 4).toFixed(3));
     $('#jauge').textContent = (p < 0.01 ? '0' : '−' + Math.round(p * profondeurMax)) + ' m';
-    if (meta) meta.content = couleur;
+    if (meta) meta.content = scrollY < vh * .4 ? '#A9E3EA' : couleur;
   };
   const boucle = () => { if (aFaire) dessiner(); requestAnimationFrame(boucle); };
   addEventListener('scroll', () => { aFaire = true; }, { passive: true });
@@ -306,21 +407,30 @@
   const carteSVG = (plongees) => {
     const spots = {};
     plongees.filter(dansZone).forEach(p => { const k = p.spot.toLowerCase(); (spots[k] ||= { ...p, n: 0 }).n++; });
-    const points = Object.values(spots).map(s => {
-      const [x, y] = proj(s.lat, s.lon), aDroite = x < ZONE.l - 190;
-      return `<g class="spot" tabindex="0" role="link" data-spot="${echappe(s.spot)}" aria-label="${echappe(s.spot)} : ${s.n} plongée${s.n > 1 ? 's' : ''}">
-        <circle class="o" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/><circle class="c" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/>
-        <text x="${(x + (aDroite ? 16 : -16)).toFixed(1)}" y="${(y + 6).toFixed(1)}" text-anchor="${aDroite ? 'start' : 'end'}">${echappe(s.spot)}${s.n > 1 ? ' ×' + s.n : ''}</text></g>`;
+    // Du nord au sud, dans le même ordre que la liste. L'échelle grossit les épingles sur les petits écrans.
+    const liste = Object.values(spots).sort((a, b) => b.lat - a.lat), ech = innerWidth <= 800 ? 2.1 : 1.15, R = 17 * ech, ecart = R * 2 + 8;
+    const eps = liste.map((s, i) => { const [x, y] = proj(s.lat, s.lon); return { x0: x, y0: y, x: x - R * 1.6, y: y + i * .01 }; });
+    // Les épingles se poussent jusqu'à ne plus se chevaucher
+    for (let tour = 0; tour < 200; tour++) eps.forEach((a, i) => eps.slice(i + 1).forEach(b => {
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01; if (d >= ecart) return;
+      const k = (ecart - d) / 2 / d; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k;
+      [a, b].forEach(e => { e.x = clamp(e.x, R + 6, ZONE.l - R - 6); e.y = clamp(e.y, R + 6, ZONE.h - R - 6); });
+    }));
+    const f1 = (v) => v.toFixed(1);
+    const points = liste.map((s, i) => { const e = eps[i];
+      return `<g class="spot" data-spot="${echappe(s.spot)}"><line x1="${f1(e.x0)}" y1="${f1(e.y0)}" x2="${f1(e.x)}" y2="${f1(e.y)}" stroke-width="${f1(2 * ech)}"/><circle class="vrai" cx="${f1(e.x0)}" cy="${f1(e.y0)}" r="${f1(4 * ech)}"/>
+        <circle class="c" cx="${f1(e.x)}" cy="${f1(e.y)}" r="${f1(R)}" stroke-width="${f1(2.4 * ech)}"/><text transform="translate(${f1(e.x)} ${f1(e.y)}) scale(${f1(19 * ech)})">${i + 1}</text></g>`;
     }).join('');
+    const noms = liste.map((s, i) => `<li data-spot="${echappe(s.spot)}"><button type="button" data-aller="${s.id}"><span class="d" aria-hidden="true">${i + 1}</span>${echappe(s.spot)}${s.n > 1 ? `<small>${s.n} plongées</small>` : ''}</button></li>`).join('');
     return `<svg viewBox="0 0 ${ZONE.l} ${ZONE.h}" role="img" aria-label="Carte dessinée de Tahiti et Moorea avec mes spots de plongée">
       <path class="ile-forme" d="${cote(-17.535, -149.835, 0.075, 1.15, 11, 0.95)}"/>
       <path class="ile-forme" d="${cote(-17.645, -149.43, 0.155, 1.02, 7)}"/>
       <path class="ile-forme" d="${cote(-17.79, -149.235, 0.07, 1.35, 23, 0.9)}"/>
       <path class="ile-forme" d="${cote(-17.74, -149.31, 0.04, 1.5, 5, 0.8)}"/>
-      <text class="ile-nom" x="${proj(-17.535, -149.835)[0] - 40}" y="${proj(-17.535, -149.835)[1] + 8}">Moorea</text>
-      <text class="ile-nom" x="${proj(-17.645, -149.43)[0] - 40}" y="${proj(-17.645, -149.43)[1] + 8}">Tahiti</text>
+      <text class="ile-nom" font-size="${30 * ech}" x="${proj(-17.535, -149.835)[0]}" y="${proj(-17.535, -149.835)[1] + 10 * ech}">Moorea</text>
+      <text class="ile-nom" font-size="${44 * Math.min(ech, 1.6)}" x="${proj(-17.645, -149.41)[0]}" y="${proj(-17.645, -149.43)[1] + 14}">Tahiti</text>
       ${points}
-    </svg>`;
+    </svg><ul class="liste-spots">${noms}</ul>`;
   };
 
   /* ---------- Icônes des mesures (Lucide, licence ISC) ---------- */
@@ -335,6 +445,15 @@
   const MIL = Object.fromEntries((window.MILIEUX || []).map(m => [m.k, m.nom]));
   const EXO = Object.fromEntries((window.EXERCICES || []).map(e => [e.k, e.nom]));
   let numero = {};
+  // Quatre photos visibles au plus (une grande, trois petites) ; « +2 » annonce celles qu'on voit en ouvrant
+  const LOUPE = '<span class="loupe" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span>';
+  const photosHTML = (p) => {
+    const vues = p.photos.slice(0, 4), reste = p.photos.length - vues.length;
+    return `<div class="photos" style="--petites:${Math.max(1, vues.length - 1)}">${vues.map((f, i) => {
+      const nom = f.legende || 'Photo de la plongée à ' + p.spot;
+      return `<button type="button" data-voir="${p.id}:${i}" aria-label="Agrandir : ${echappe(nom)}"><img src="${f.url}" alt="" loading="lazy" decoding="async">${i ? '' : LOUPE}${reste && i === 3 ? `<span class="plus" aria-hidden="true">+${reste}</span>` : ''}</button>`;
+    }).join('')}</div>`;
+  };
   const ardoise = (p) => {
     const exos = (p.exercices || []).filter(k => EXO[k]);
     const mesures = [
@@ -346,15 +465,16 @@
     return `<article class="ardoise monte" id="plongee-${p.id}">
       <div class="profond" aria-hidden="true"><div class="tube">${prof != null ? `<i style="--prof:${prof.toFixed(3)}"></i>` : ''}</div>${p.profondeur != null ? `<b>${nb(p.profondeur, 1)}</b><small>mètres</small>` : ''}</div>
       <span class="num d" aria-hidden="true">N°${String(numero[p.id] || '').padStart(2, '0')}</span>
-      <div>
+      <div class="corps${p.photos.length ? ' avec-photos' : ''}"><div>
         <h3 class="d"><span class="vh">Plongée n°${numero[p.id]} : </span>${echappe(p.spot)}</h3>
         <p class="quand">${dateLongue(p.jour)}${p.ile ? ' · ' + echappe(p.ile) : ''}${(p.milieu || []).filter(k => MIL[k]).map(k => `<span class="tag">${MIL[k]}</span>`).join('')}${p.profondeur != null ? `<span class="vh"> · ${nb(p.profondeur, 1)} mètres de profondeur</span>` : ''}</p>
         ${mesures ? `<ul class="mesures">${mesures}</ul>` : ''}
         ${p.formation || exos.length ? `<div class="formation"><strong>🎓 ${p.formation ? 'Formation ' + echappe(p.formation) : 'Plongée de formation'}</strong>${exos.length ? `<ul class="note" aria-label="Exercices">${exos.map(k => `<li>${echappe(EXO[k])}</li>`).join('')}</ul>` : ''}</div>` : ''}
         ${p.especes.length ? `<ul class="vus" aria-label="Espèces croisées">${p.especes.filter(k => ESP[k]).map(k => `<li>${ESP[k].e} ${echappe(ESP[k].nom)}</li>`).join('')}</ul>` : ''}
         ${p.note ? `<p class="ecrit note">${echappe(p.note)}</p>` : ''}
-        ${p.photos.length ? `<div class="photos">${p.photos.map(f => `<a href="${f.url}" target="_blank" rel="noopener"><img src="${f.url}" alt="${echappe(f.legende || 'Photo de la plongée à ' + p.spot)}" loading="lazy" decoding="async"></a>`).join('')}</div>` : ''}
         <button type="button" class="partager" data-partager="${p.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Partager en image<span class="vh"> la plongée à ${echappe(p.spot)}</span></button>
+        </div>
+        ${p.photos.length ? photosHTML(p) : ''}
       </div>
     </article>`;
   };
@@ -518,6 +638,61 @@
     bouton.innerHTML = avant; bouton.disabled = false;
   };
 
+  /* ---------- La photo en grand, sans quitter la page ---------- */
+  // Les flèches font défiler toutes les photos du carnet, plongée après plongée
+  let album = [], courante = 0;
+  const vue = $('#vue'), grande = $('#vue-img');
+  const vignette = () => { const v = album[courante]; return v && $(`[data-voir="${v.p.id}:${Math.min(v.i, 3)}"]`); };
+  const afficherPhoto = (n) => {
+    courante = (n + album.length) % album.length;
+    const { p, f } = album[courante];
+    grande.src = f.url; grande.alt = f.legende || 'Photo de la plongée à ' + p.spot;
+    $('#vue-spot').textContent = p.spot;
+    $('#vue-detail').textContent = [p.profondeur != null ? nb(p.profondeur, 1) + ' m' : '', dateLongue(p.jour)].filter(Boolean).join(' · ');
+    $('#vue-legende').textContent = f.legende || '';
+    $('#vue-compte').textContent = album.length > 1 ? `${courante + 1} / ${album.length}` : '';
+    $('#vue-prec').hidden = $('#vue-suiv').hidden = album.length < 2;
+    if (album.length > 1) [1, -1].forEach(d => { new Image().src = album[(courante + d + album.length) % album.length].f.url; });   // la suivante est déjà prête
+  };
+  // Même photo avant et après : le navigateur l'anime d'une place à l'autre (sinon, ouverture directe)
+  const glisser = async (source, changer) => {
+    if (calme || !document.startViewTransition || !source) { changer(); return; }
+    let cible = null; source.style.viewTransitionName = 'photo';
+    const t = document.startViewTransition(() => { source.style.viewTransitionName = ''; cible = changer(); if (cible) cible.style.viewTransitionName = 'photo'; });
+    try { await t.finished; } catch {}
+    if (cible) cible.style.viewTransitionName = '';
+  };
+  const voirPhoto = async (cle) => {
+    const n = album.findIndex(v => `${v.p.id}:${v.i}` === cle); if (n < 0) return;
+    afficherPhoto(n);
+    await Promise.race([grande.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 500))]);
+    glisser($('img', vignette()), () => { if (!vue.open) vue.showModal(); return grande; });
+  };
+  const fermerPhoto = () => {
+    if (!vue.open) return;
+    glisser(grande, () => {
+      vue.close();
+      const v = vignette(); if (!v) return null;
+      // On retrouve l'ardoise de la dernière photo regardée
+      const r = v.getBoundingClientRect(); v.closest('.ardoise').classList.add('vu');
+      if (r.bottom < 60 || r.top > innerHeight - 60) v.scrollIntoView({ block: 'center', behavior: 'instant' });
+      v.focus({ preventScroll: true });
+      return $('img', v);
+    });
+  };
+  $('#vue-fermer').addEventListener('click', fermerPhoto);
+  $('#vue-prec').addEventListener('click', () => afficherPhoto(courante - 1));
+  $('#vue-suiv').addEventListener('click', () => afficherPhoto(courante + 1));
+  $('#vue-cadre').addEventListener('click', (e) => { if (e.target.id === 'vue-cadre') fermerPhoto(); });
+  vue.addEventListener('cancel', (e) => { e.preventDefault(); fermerPhoto(); });
+  vue.addEventListener('wheel', (e) => { if (!e.ctrlKey) e.preventDefault(); }, { passive: false });
+  vue.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') afficherPhoto(courante - 1); if (e.key === 'ArrowRight') afficherPhoto(courante + 1); });
+  {
+    let x0 = null;
+    vue.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 && (window.visualViewport?.scale || 1) < 1.05 ? e.touches[0].clientX : null; }, { passive: true });
+    vue.addEventListener('touchend', (e) => { if (x0 == null || album.length < 2) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) afficherPhoto(courante + (dx < 0 ? 1 : -1)); });
+  }
+
   const afficher = (liste, demo) => {
     const z = $('#contenu');
     // Spot connu sans position notée : il prend sa place sur la carte quand même
@@ -540,6 +715,7 @@
     parPlongee = {};
     badges.forEach(b => { if (b.par != null) (parPlongee[b.par] ||= []).push(b); });
     toutes = plongees;
+    album = plongees.flatMap(p => p.photos.map((f, i) => ({ p, f, i })));
     // Visibles : ceux gagnés (le plus récent d'abord) et les 3 plus proches ; les autres sont repliés
     const avance = (b) => b.progres ? clamp(b.progres[0] / b.progres[1]) : 0;
     const gagnes = badges.filter(b => b.quand).sort((a, b) => b.quand.localeCompare(a.quand));
@@ -577,8 +753,8 @@
       ${Object.keys(plongees.filter(dansZone)).length || Object.keys(ailleurs).length ? `
       <section class="monte" aria-labelledby="t-carte">
         <h2 class="d" id="t-carte">Mes spots</h2>
-        <p class="note">touche un point pour lire la plongée</p>
-        <div class="carte-iles">${carteSVG(plongees)}</div>
+        <p class="note">touche un nom ou une épingle pour lire la plongée</p>
+        <div class="carte-iles spots" id="carte-iles">${carteSVG(plongees)}</div>
         ${Object.keys(ailleurs).length ? `<p class="ailleurs">Plus loin : ${Object.values(ailleurs).map(a => `<button type="button" data-aller="${a.id}">${echappe(a.nom)}${a.n > 1 ? ' ×' + a.n : ''}</button>`).join(', ')}</p>` : ''}
       </section>` : ''}
       <section class="monte" aria-labelledby="t-especes">
@@ -602,10 +778,15 @@
     const versSpot = (nom) => { const p = plongees.find(x => x.spot === nom); if (p) aller(p.id); };
     z.addEventListener('click', (e) => {
       const s = e.target.closest('.spot'); if (s) return versSpot(s.dataset.spot);
+      const ph = e.target.closest('[data-voir]'); if (ph) return voirPhoto(ph.dataset.voir);
       const pa = e.target.closest('[data-partager]'); if (pa) return partager(+pa.dataset.partager, pa);
       const b = e.target.closest('[data-aller]'); if (b) aller(+b.dataset.aller);
     });
-    z.addEventListener('keydown', (e) => { const s = e.target.closest('.spot'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); versSpot(s.dataset.spot); } });
+    // Passer sur un nom allume son épingle, et l'inverse
+    const montrer = (e) => { const nom = e.target.closest?.('#carte-iles [data-spot]')?.dataset.spot; $$('#carte-iles [data-spot]').forEach(x => x.classList.toggle('montre', x.dataset.spot === nom)); };
+    z.addEventListener('pointerover', montrer); z.addEventListener('focusin', montrer);
+    // Tourner le téléphone ou élargir la fenêtre redessine les épingles à la bonne taille
+    matchMedia('(max-width: 800px)').addEventListener('change', () => { const c = $('#carte-iles'); if (c) c.innerHTML = carteSVG(plongees); });
     // Lien direct vers une plongée (landrypf.com/plongee#plongee-12)
     const m = location.hash.match(/^#plongee-(\d+)$/); if (m) setTimeout(() => aller(+m[1]), 100);
     aFaire = true;
